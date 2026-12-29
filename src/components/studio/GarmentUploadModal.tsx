@@ -47,7 +47,6 @@ export function GarmentUploadModal({
   const [category, setCategory] = useState<GarmentCategory>(initialCategory);
   const [silhouette, setSilhouette] = useState<GarmentSilhouette>('tee');
   const [name, setName] = useState('');
-  const [price, setPrice] = useState('399');
   const [fabric, setFabric] = useState('100% 纯棉');
   const [season, setSeason] = useState<SeasonTag>('四季');
   const [selectedTags, setSelectedTags] = useState<StyleTag[]>(['极简']);
@@ -264,7 +263,6 @@ export function GarmentUploadModal({
       createdAt: Date.now(),
       sku: `USR-${category.slice(0, 2).toUpperCase()}-${String(Date.now()).slice(-4)}`,
       brand: '我的私人衣橱',
-      priceCny: Number(price) > 0 ? Number(price) : undefined,
       fabric: fabric.trim() || undefined,
     };
 
@@ -547,30 +545,18 @@ export function GarmentUploadModal({
                 </label>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 text-xs">
-                <label className="block">
-                  <span className="text-[11px] text-[#847D74]">参考售价 (¥)</span>
-                  <input
-                    type="number"
-                    min={0}
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#E6E0D6] bg-[#FAF8F4] px-3 py-2 font-mono text-xs"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[11px] text-[#847D74]">适用季节</span>
-                  <select
-                    value={season}
-                    onChange={(e) => setSeason(e.target.value as SeasonTag)}
-                    className="mt-1 w-full rounded-xl border border-[#E6E0D6] bg-[#FAF8F4] px-2.5 py-2 text-xs"
-                  >
-                    <option value="四季">四季百搭</option>
-                    <option value="春夏">春夏轻薄</option>
-                    <option value="秋冬">秋冬叠穿</option>
-                  </select>
-                </label>
-              </div>
+              <label className="block text-xs">
+                <span className="text-[11px] text-[#847D74]">适用季节</span>
+                <select
+                  value={season}
+                  onChange={(e) => setSeason(e.target.value as SeasonTag)}
+                  className="mt-1 w-full rounded-xl border border-[#E6E0D6] bg-[#FAF8F4] px-2.5 py-2 text-xs"
+                >
+                  <option value="四季">四季百搭</option>
+                  <option value="春夏">春夏轻薄</option>
+                  <option value="秋冬">秋冬叠穿</option>
+                </select>
+              </label>
 
               <label className="block text-xs">
                 <span className="text-[11px] text-[#847D74]">面料材质说明</span>

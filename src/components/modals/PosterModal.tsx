@@ -114,8 +114,8 @@ export function PosterModal({ open, payload, onClose }: PosterModalProps) {
                 <ul className="space-y-1 text-[11px]">
                   <li>• 当前试衣镜高分辨率视觉合成图</li>
                   <li>• 色彩和谐度评分与主色卡提取圆点</li>
-                  <li>• 每件单品缩略图、推荐尺码与参考价格</li>
-                  <li>• 身高体重参数与整套预算汇总</li>
+                  <li>• 每件单品缩略图、风格标签与推荐尺码</li>
+                  <li>• 身高体重三维参数与穿搭美学点评</li>
                 </ul>
               </div>
             </div>

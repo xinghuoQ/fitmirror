@@ -32,11 +32,6 @@ export function FlatLayBoard({
     Boolean(entry.item)
   );
 
-  const totalPrice = activeEntries.reduce(
-    (sum, entry) => sum + (entry.item.priceCny ?? 0),
-    0
-  );
-
   const today = new Date().toLocaleDateString('zh-CN', {
     year: 'numeric',
     month: '2-digit',
@@ -53,7 +48,7 @@ export function FlatLayBoard({
               FitMirror Atelier · OOTD Editorial Spec Sheet
             </p>
             <h2 className="mt-1 font-serif text-2xl font-semibold tracking-tight text-[#181614] sm:text-3xl">
-              今日平铺搭配展板 & 商业清单
+              今日平铺搭配展板 & 单品清单
             </h2>
           </div>
 
@@ -148,11 +143,9 @@ export function FlatLayBoard({
                       <h3 className="text-sm font-semibold text-[#181614] leading-snug">
                         {item.name}
                       </h3>
-                      {item.priceCny ? (
-                        <span className="shrink-0 font-mono text-xs font-semibold text-[#C4654A]">
-                          ¥{item.priceCny}
-                        </span>
-                      ) : null}
+                      <span className="shrink-0 rounded-full bg-[#F3EFE8] px-2 py-0.5 text-[10px] font-medium text-[#5C564F]">
+                        {item.tags[0] ?? '单品'}
+                      </span>
                     </div>
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[#847D74]">
@@ -184,10 +177,9 @@ export function FlatLayBoard({
                 基于 {bodyProfile.heightCm}cm / {bodyProfile.weightKg}kg 智能匹配尺码
               </span>
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-xs text-[#847D74]">整套参考总价</span>
-              <span className="font-serif text-2xl font-semibold text-[#181614]">
-                ¥{totalPrice.toLocaleString()}
+            <div className="flex items-center gap-2 text-xs text-[#847D74]">
+              <span className="rounded-full bg-[#181614] px-3 py-1 text-[11px] font-semibold text-[#D6B485]">
+                {harmony.ruleLabel} · {harmony.score} 分
               </span>
             </div>
           </div>

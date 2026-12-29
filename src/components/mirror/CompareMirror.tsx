@@ -37,10 +37,6 @@ function resolveItems(outfit: OutfitState, map: Map<string, GarmentItem>): Garme
   return list;
 }
 
-function sumPrice(items: GarmentItem[]): number {
-  return items.reduce((acc, it) => acc + (it.priceCny ?? 0), 0);
-}
-
 function RenderComparisonVisual({
   model,
   outfit,
@@ -128,8 +124,6 @@ export function CompareMirror({
   const itemsB = resolveItems(outfitB, wardrobeMap);
   const harmonyA = analyzeOutfitHarmony(itemsA);
   const harmonyB = analyzeOutfitHarmony(itemsB);
-  const priceA = sumPrice(itemsA);
-  const priceB = sumPrice(itemsB);
 
   return (
     <div
@@ -144,7 +138,7 @@ export function CompareMirror({
             {labelA}
           </span>
           <span className="text-[#847D74]">
-            美学 {harmonyA.score} 分 · ¥{priceA.toLocaleString()}
+            美学 {harmonyA.score} 分 · {itemsA.length} 件单品
           </span>
         </div>
 
@@ -172,7 +166,7 @@ export function CompareMirror({
             {labelB}
           </span>
           <span className="text-[#847D74]">
-            美学 {harmonyB.score} 分 · ¥{priceB.toLocaleString()}
+            美学 {harmonyB.score} 分 · {itemsB.length} 件单品
           </span>
         </div>
       </div>

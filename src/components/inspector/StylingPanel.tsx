@@ -42,6 +42,7 @@ interface StylingPanelProps {
   onExportBackup: () => void;
   onImportBackup: (file: File) => void;
   onOpenPoster: () => void;
+  onOpenMatrix: () => void;
 }
 
 const FIT_PREFS: { id: FitPreference; label: string }[] = [
@@ -70,6 +71,7 @@ export function StylingPanel({
   onExportBackup,
   onImportBackup,
   onOpenPoster,
+  onOpenMatrix,
 }: StylingPanelProps) {
   const [activeTab, setActiveTab] = useState<InspectorTab>('style');
   const [lookName, setLookName] = useState('');
@@ -79,7 +81,6 @@ export function StylingPanel({
   const activeItems = CATEGORIES.map((c) => wornItems[c.id]).filter(
     (x): x is GarmentItem => Boolean(x)
   );
-  const totalBudget = activeItems.reduce((sum, it) => sum + (it.priceCny ?? 0), 0);
 
   const scoreCircumference = 2 * Math.PI * 26;
   const scoreOffset = scoreCircumference * (1 - harmony.score / 100);
@@ -218,27 +219,31 @@ export function StylingPanel({
               </button>
             </div>
 
-            {/* Commercial Outfit Budget Summary */}
+            {/* Bulk Closet Matrix & Proposal Poster Card (Zero prices) */}
             <div className="rounded-2xl border border-[#EAE4DA] bg-gradient-to-br from-[#181614] to-[#2C2723] p-4 text-[#F7F4EF]">
               <div className="flex items-center justify-between text-[11px] text-[#D6B485]">
-                <span>整套商业清单估算</span>
-                <span>{activeItems.length} 件单品</span>
+                <span>海量衣橱智能拓展</span>
+                <span>当前穿戴 {activeItems.length} 件</span>
               </div>
-              <div className="mt-1.5 flex items-baseline justify-between">
-                <span className="font-serif text-2xl font-semibold">
-                  ¥{totalBudget.toLocaleString()}
-                </span>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#F7F4EF]/80">
+                上传几十件自有衣服后，可一键运算 Top 12 协调穿搭矩阵并自动连穿走秀展示。
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenMatrix}
+                  className="rounded-xl bg-[#C4654A] py-2 text-[11px] font-semibold text-white transition hover:bg-[#D57458]"
+                >
+                  批量组套矩阵
+                </button>
                 <button
                   type="button"
                   onClick={onOpenPoster}
-                  className="rounded-full bg-[#F7F4EF] px-3 py-1 text-[11px] font-semibold text-[#181614] transition hover:bg-[#D6B485]"
+                  className="rounded-xl bg-[#F7F4EF] py-2 text-[11px] font-semibold text-[#181614] transition hover:bg-[#D6B485]"
                 >
-                  导出 OOTD 海报
+                  导出方案海报
                 </button>
               </div>
-              <p className="mt-2 text-[10px] leading-relaxed text-[#F7F4EF]/70">
-                实时融合色彩和谐度与三维尺码匹配，支持生成含 SKU 明细与推荐尺码的高清立项/营销海报。
-              </p>
             </div>
           </>
         )}

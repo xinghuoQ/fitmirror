@@ -263,11 +263,11 @@ export async function generateOotdPoster(payload: PosterPayload): Promise<string
     ctx.font = '500 14px "Inter", "PingFang SC", sans-serif';
     ctx.fillText(`${cat.label} · 推荐 ${rec.size}`, colX + 92, cardY + 64);
 
-    if (item.priceCny) {
-      ctx.fillStyle = '#C4654A';
-      ctx.font = '700 16px "Inter", sans-serif';
+    if (item.tags[0]) {
+      ctx.fillStyle = '#B08A5A';
+      ctx.font = '600 14px "PingFang SC", sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText(`¥${item.priceCny}`, colX + colW - 16, cardY + 64);
+      ctx.fillText(item.tags[0], colX + colW - 16, cardY + 64);
       ctx.textAlign = 'left';
     }
 
@@ -283,11 +283,9 @@ export async function generateOotdPoster(payload: PosterPayload): Promise<string
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  const totalPrice = activeList.reduce((s, e) => s + (e.item.priceCny ?? 0), 0);
-
   ctx.fillStyle = '#B08A5A';
   ctx.font = '600 16px "Inter", sans-serif';
-  ctx.fillText('STYLING EDITORIAL NOTES & COMMERCIAL SUMMARY', 102, footY + 46);
+  ctx.fillText('STYLING EDITORIAL NOTES & SIZE PROFILE', 102, footY + 46);
 
   ctx.fillStyle = '#181614';
   ctx.font = '600 24px "PingFang SC", sans-serif';
@@ -302,7 +300,7 @@ export async function generateOotdPoster(payload: PosterPayload): Promise<string
   ctx.fillStyle = '#847D74';
   ctx.font = '500 18px "PingFang SC", sans-serif';
   ctx.fillText(
-    `共 ${activeList.length} 件精选单品 · 模特：${payload.model.name} · 场景：${payload.scene.name}`,
+    `共 ${activeList.length} 件单品 · 模特：${payload.model.name} · 场景：${payload.scene.name}`,
     102,
     footY + 206
   );
@@ -310,10 +308,10 @@ export async function generateOotdPoster(payload: PosterPayload): Promise<string
   ctx.textAlign = 'right';
   ctx.fillStyle = '#847D74';
   ctx.font = '500 18px "PingFang SC", sans-serif';
-  ctx.fillText('整套参考总价', W - 102, footY + 178);
+  ctx.fillText('穿搭美学指数', W - 102, footY + 178);
   ctx.fillStyle = '#181614';
   ctx.font = '700 42px Georgia, serif';
-  ctx.fillText(`¥${totalPrice.toLocaleString()}`, W - 102, footY + 224);
+  ctx.fillText(`${payload.harmony.score} / 100`, W - 102, footY + 224);
   ctx.textAlign = 'left';
 
   // Footer signature

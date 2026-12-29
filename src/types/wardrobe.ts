@@ -36,7 +36,7 @@ export type StyleTag =
 
 export type SeasonTag = '四季' | '春夏' | '秋冬';
 
-export type MirrorMode = 'editorial' | 'turntable360' | 'fit3d' | 'compare' | 'flatlay';
+export type MirrorMode = 'editorial' | 'fit3d' | 'compare' | 'flatlay';
 
 export type ModelPresetId = 'female' | 'male' | 'stylized';
 
@@ -108,6 +108,12 @@ export interface OutfitState {
   tuckTop: boolean;
 }
 
+export interface LookMotionVideos {
+  spin360?: string;
+  action?: string;
+  actionLabel?: string;
+}
+
 export interface SavedLook {
   id: string;
   name: string;
@@ -116,8 +122,10 @@ export interface SavedLook {
   modelId: ModelPresetId;
   sceneId: ScenePresetId;
   thumbnailUrl?: string;
-  /** Optional Flow-generated photorealistic studio render of this exact outfit */
+  /** Flow-generated photorealistic studio render of this exact outfit */
   photorealisticUrl?: string;
+  /** Flow Veo studio motion & interactive 360-degree scrubbable videos */
+  motionVideos?: LookMotionVideos;
   createdAt: number;
   isCurated?: boolean;
 }

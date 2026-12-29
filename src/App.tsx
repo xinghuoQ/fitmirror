@@ -2,14 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   BarChart3,
+  BookmarkPlus,
   Camera,
+  ChevronLeft,
+  ChevronRight,
   Eraser,
   HelpCircle,
+  Layers,
   LayoutGrid,
+  Pause,
+  PersonStanding,
   Play,
   Redo2,
-  RotateCw,
-  Ruler,
   Shirt,
   Sliders,
   Sparkles,
@@ -17,6 +21,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { analyzeOutfitHarmony } from '@/core/colorHarmony';
+import type { RankedOutfitCandidate } from '@/core/batchOutfitEngine';
 import {
   clearOutfit,
   createHistory,
@@ -44,7 +49,6 @@ import {
   MODEL_PRESETS,
   SCENE_PRESETS,
   STARTER_GARMENTS,
-  TURNAROUND_LOOKS,
 } from '@/data/starterWardrobe';
 import {
   CATEGORIES,
@@ -63,12 +67,13 @@ import {
 } from '@/types/wardrobe';
 import { WardrobeSidebar } from '@/components/wardrobe/WardrobeSidebar';
 import { EditorialMirror } from '@/components/mirror/EditorialMirror';
-import { Turntable360View } from '@/components/mirror/Turntable360View';
 import { Runway3DView, type Runway3DHandle } from '@/components/mirror/Runway3DView';
 import { CompareMirror } from '@/components/mirror/CompareMirror';
 import { FlatLayBoard } from '@/components/mirror/FlatLayBoard';
 import { StylingPanel } from '@/components/inspector/StylingPanel';
 import { GarmentUploadModal } from '@/components/studio/GarmentUploadModal';
+import { BatchUploadModal } from '@/components/studio/BatchUploadModal';
+import { OutfitMatrixModal } from '@/components/modals/OutfitMatrixModal';
 import { PosterModal } from '@/components/modals/PosterModal';
 import { ExecutiveModal } from '@/components/modals/ExecutiveModal';
 import { ShortcutsModal } from '@/components/modals/ShortcutsModal';
@@ -120,10 +125,15 @@ export default function App() {
     () => new Set(['outer-trench-khaki', 'top-stripe-mariniere'])
   );
   const [activeCategory, setActiveCategory] = useState<GarmentCategory>('outerwear');
-  const [mirrorMode, setMirrorMode] = useState<MirrorMode>('editorial');
+  const [mirrorMode, setMirrorMode] = useState<MirrorMode>(() => {
+    const p = new URLSearchParams(window.location.search).get('mode');
+    if (p === 'fit3d' || p === 'compare' || p === 'flatlay' || p === 'editorial') {
+      return p;
+    }
+    return 'editorial';
+  });
   const [modelId, setModelId] = useState<ModelPresetId>(defaultLook.modelId);
   const [sceneId, setSceneId] = useState<ScenePresetId>(defaultLook.sceneId);
-  const [turnaroundId, setTurnaroundId] = useState<string>(TURNAROUND_LOOKS[0]!.id);
   const [avatar3D, setAvatar3D] = useState<Avatar3DConfig>(DEFAULT_AVATAR_3D);
   const [bodyProfile, setBodyProfile] = useState<BodyProfile>(DEFAULT_BODY_PROFILE);
 
@@ -146,14 +156,21 @@ export default function App() {
   const [telemetry, setTelemetry] = useState<TryOnTelemetry>(INITIAL_TELEMETRY);
 
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [batchUploadOpen, setBatchUploadOpen] = useState(false);
+  const [matrixOpen, setMatrixOpen] = useState(false);
   const [uploadCategory, setUploadCategory] = useState<GarmentCategory>('top');
   const [posterPayload, setPosterPayload] = useState<PosterPayload | null>(null);
   const [executiveOpen, setExecutiveOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<MobileSheet>('none');
   const [toast, setToast] = useState<string | null>(null);
+
+  // Pitch demo & Bulk Closet Auto-Runway Queue
   const [pitchActive, setPitchActive] = useState(false);
   const [pitchCaption, setPitchCaption] = useState<string | null>(null);
+  const [carouselQueue, setCarouselQueue] = useState<RankedOutfitCandidate[]>([]);
+  const [carouselIdx, setCarouselIdx] = useState(0);
+  const [carouselPlaying, setCarouselPlaying] = useState(false);
 
   const runwayRef = useRef<Runway3DHandle | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -310,7 +327,7 @@ export default function App() {
       const next = generateStyledOutfit(allGarments, theme);
       commitOutfit(next);
       setTelemetry((prev) => ({ ...prev, tryOnEvents: prev.tryOnEvents + 4 }));
-      showToast(theme === 'random' ? '已生成随机自由混搭造型' : `已生成「${theme}风」搭配`);
+      showToast(theme === 'random' ? '已生成随机混搭造型' : `已生成「${theme}风」搭配`);
     },
     [allGarments, commitOutfit, showToast]
   );
@@ -332,7 +349,6 @@ export default function App() {
       setActiveCategory(item.category);
       commitOutfit(toggleGarmentInOutfit(outfit, item));
       setUploadOpen(false);
-      setMirrorMode('editorial');
       setTelemetry((prev) => ({
         ...prev,
         customUploads: prev.customUploads + 1,
@@ -341,6 +357,28 @@ export default function App() {
       showToast(`已抠图入库并穿戴「${item.name}」`);
     },
     [outfit, commitOutfit, showToast]
+  );
+
+  const handleImportBatch = useCallback(
+    (items: GarmentItem[], openMatrixAfter: boolean) => {
+      setCustomItems((prev) => [...items, ...prev]);
+      for (const item of items) {
+        void storage.saveCustomItem(item);
+      }
+      setBatchUploadOpen(false);
+      setTelemetry((prev) => ({
+        ...prev,
+        customUploads: prev.customUploads + items.length,
+      }));
+      if (items[0]) {
+        setActiveCategory(items[0].category);
+      }
+      showToast(`成功批量抠图入库 ${items.length} 件单品！`);
+      if (openMatrixAfter) {
+        setMatrixOpen(true);
+      }
+    },
+    [showToast]
   );
 
   const handleDeleteCustomItem = useCallback(
@@ -353,21 +391,23 @@ export default function App() {
   );
 
   const handleSaveLook = useCallback(
-    (name: string, occasion: string) => {
+    (name: string, occasion: string, customOutfit?: OutfitState) => {
+      const targetOutfit = customOutfit ?? outfit;
       const newLook: SavedLook = {
         id: `look-${Date.now()}`,
         name,
         occasion,
-        outfit,
+        outfit: targetOutfit,
         modelId,
         sceneId,
-        photorealisticUrl: matchedPhotorealisticLook?.photorealisticUrl,
+        photorealisticUrl:
+          !customOutfit ? matchedPhotorealisticLook?.photorealisticUrl : undefined,
         createdAt: Date.now(),
       };
       setSavedLooks((prev) => [newLook, ...prev]);
       void storage.saveLook(newLook);
       setTelemetry((prev) => ({ ...prev, looksSaved: prev.looksSaved + 1 }));
-      showToast(`造型「${name}」已保存至本地造型本`);
+      showToast(`造型「${name}」已保存至造型本`);
     },
     [outfit, modelId, sceneId, matchedPhotorealisticLook, showToast]
   );
@@ -377,8 +417,6 @@ export default function App() {
       commitOutfit(look.outfit);
       setModelId(look.modelId);
       setSceneId(look.sceneId);
-      const matchingTurn = TURNAROUND_LOOKS.find((t) => t.curatedLookId === look.id);
-      if (matchingTurn) setTurnaroundId(matchingTurn.id);
       setTelemetry((prev) => ({ ...prev, tryOnEvents: prev.tryOnEvents + 4 }));
       showToast(`已切换至「${look.name}」`);
     },
@@ -446,7 +484,7 @@ export default function App() {
     link.download = `fitmirror-wardrobe-backup-${Date.now()}.json`;
     link.click();
     URL.revokeObjectURL(url);
-    showToast('已导出完整衣橱与造型备份 JSON');
+    showToast('已导出衣橱与造型备份 JSON');
   }, [customItems, savedLooks, outfit, avatar3D, showToast]);
 
   const handleImportBackup = useCallback(
@@ -474,7 +512,34 @@ export default function App() {
     [commitOutfit, showToast]
   );
 
-  // Automated Executive Pitch Tour for Bidding Presentations
+  // Bulk Closet Auto-Runway Carousel Timer
+  useEffect(() => {
+    if (!carouselPlaying || carouselQueue.length === 0) return;
+    const timer = window.setInterval(() => {
+      setCarouselIdx((prev) => {
+        const nextIdx = (prev + 1) % carouselQueue.length;
+        const cand = carouselQueue[nextIdx];
+        if (cand) commitOutfit(cand.outfit);
+        return nextIdx;
+      });
+    }, 3200);
+    return () => window.clearInterval(timer);
+  }, [carouselPlaying, carouselQueue, commitOutfit]);
+
+  const handleStartCarousel = useCallback(
+    (candidates: RankedOutfitCandidate[]) => {
+      if (candidates.length === 0) return;
+      setPitchActive(false);
+      setCarouselQueue(candidates);
+      setCarouselIdx(0);
+      setCarouselPlaying(true);
+      commitOutfit(candidates[0]!.outfit);
+      showToast(`已开启 ${candidates.length} 套组合自动连穿走秀`);
+    },
+    [commitOutfit, showToast]
+  );
+
+  // Automated Executive Pitch Tour
   useEffect(() => {
     if (!pitchActive) {
       setPitchCaption(null);
@@ -483,7 +548,7 @@ export default function App() {
 
     const steps: Array<{ caption: string; run: () => void }> = [
       {
-        caption: '① AI 实景高定试穿 · Vogue 级真实布料垂坠与光影还原',
+        caption: '① AI 实景动态试衣镜 · 左右手拖 360° 丝滑旋转 + 真实模特动作',
         run: () => {
           const look = CURATED_LOOKS[0]!;
           setMirrorMode('editorial');
@@ -493,7 +558,7 @@ export default function App() {
         },
       },
       {
-        caption: '② 一键同模换装 · 商务廓形西装与学院百褶裙无缝切换',
+        caption: '② 同模特无缝换装 · 都市极简廓形西装与学院百褶裙',
         run: () => {
           const look = CURATED_LOOKS[1]!;
           setMirrorMode('editorial');
@@ -503,14 +568,13 @@ export default function App() {
         },
       },
       {
-        caption: '③ 360° 实拍多角度环视 · 支持正/侧/背环拍与 2.5× 面料微距放大镜',
+        caption: '③ 3D 真人骨骼秀场 · 支持自有衣物 3D 穿戴、T台漫步与激光量体标注',
         run: () => {
-          setTurnaroundId(TURNAROUND_LOOKS[0]!.id);
-          setMirrorMode('turntable360');
+          setMirrorMode('fit3d');
         },
       },
       {
-        caption: '④ AB 实拍分屏对比镜 · 同一模特两套高定造型滑帘直观决策',
+        caption: '④ AB 实拍分屏对比镜 · 同模特两套造型滑帘直观决策',
         run: () => {
           const lookA = CURATED_LOOKS[1]!;
           const lookB = CURATED_LOOKS[0]!;
@@ -526,13 +590,7 @@ export default function App() {
         },
       },
       {
-        caption: '⑤ CLO3D 级 3D 量体与热力人台 · 激光围度扫描与 XS–XXL 松紧预警',
-        run: () => {
-          setMirrorMode('fit3d');
-        },
-      },
-      {
-        caption: '⑥ OOTD 商业平铺展板 · 推荐尺码、SKU 清单与整套预算一键成单',
+        caption: '⑤ OOTD 平铺展板 · 色彩诊断、面料档案与智能尺码推荐清单',
         run: () => {
           setMirrorMode('flatlay');
         },
@@ -548,7 +606,7 @@ export default function App() {
       const step = steps[index]!;
       step.run();
       setPitchCaption(step.caption);
-    }, 4400);
+    }, 4500);
 
     return () => window.clearInterval(timer);
   }, [pitchActive, commitOutfit]);
@@ -586,6 +644,8 @@ export default function App() {
         setShortcutsOpen((v) => !v);
       } else if (e.key === 'Escape') {
         setPitchActive(false);
+        setCarouselPlaying(false);
+        setCarouselQueue([]);
         setSelectedFitCat(null);
       }
     };
@@ -595,12 +655,14 @@ export default function App() {
   }, [handleGenerateStyle, handleToggleTuckTop]);
 
   const modeTabs: { id: MirrorMode; label: string; icon: typeof Sparkles }[] = [
-    { id: 'editorial', label: 'AI 实景试穿', icon: Sparkles },
-    { id: 'turntable360', label: '360° 实拍环视', icon: RotateCw },
-    { id: 'fit3d', label: '3D 智能量体', icon: Ruler },
+    { id: 'editorial', label: 'AI 动态试衣镜', icon: Sparkles },
+    { id: 'fit3d', label: '3D 骨骼秀场', icon: PersonStanding },
     { id: 'compare', label: 'AB 对比镜', icon: ArrowLeftRight },
     { id: 'flatlay', label: 'OOTD 展板', icon: LayoutGrid },
   ];
+
+  const activeCarouselItem =
+    carouselQueue.length > 0 ? carouselQueue[carouselIdx] ?? null : null;
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#F7F4EF] text-[#181614]">
@@ -617,16 +679,16 @@ export default function App() {
                 FitMirror Atelier
               </h1>
               <span className="hidden rounded-full bg-[#181614] px-2 py-0.5 text-[9px] font-semibold tracking-wider text-[#D6B485] sm:inline-block">
-                V4.0 商业版
+                STUDIO V5
               </span>
             </div>
             <p className="hidden text-[10px] text-[#847D74] xl:block">
-              AI 实拍试穿 · 360° 环视微距 · 3D 激光量体热力人台 · 端侧智能抠图
+              360° 动态实景试穿 · 3D 骨骼动作秀场 · 批量导衣与智能组套矩阵
             </p>
           </div>
         </div>
 
-        {/* Center 5-Mode Mirror Switcher */}
+        {/* Center 4-Mode Mirror Switcher (Clean & Focused) */}
         <nav
           aria-label="试衣镜视图切换"
           className="flex items-center gap-0.5 rounded-full border border-[#E6E0D6] bg-[#F5F1EA] p-1"
@@ -636,14 +698,14 @@ export default function App() {
               key={id}
               type="button"
               onClick={() => handleSwitchMode(id)}
-              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition xl:px-3 ${
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 mirrorMode === id
                   ? 'bg-[#181614] text-[#F7F4EF] shadow-xs'
                   : 'text-[#6E675E] hover:text-[#181614]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">{label}</span>
+              <span className="hidden sm:inline">{label}</span>
             </button>
           ))}
         </nav>
@@ -681,6 +743,15 @@ export default function App() {
               <Eraser className="h-3.5 w-3.5" />
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setMatrixOpen(true)}
+            className="hidden items-center gap-1.5 rounded-full border border-[#E6E0D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#181614] transition hover:border-[#C4654A] hover:text-[#C4654A] md:flex"
+          >
+            <Layers className="h-3.5 w-3.5 text-[#C4654A]" />
+            批量组套
+          </button>
 
           <button
             type="button"
@@ -736,7 +807,7 @@ export default function App() {
       {/* Main 3-Column Studio Workbench */}
       <main className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Left Wardrobe Panel */}
-        <div className="hidden h-full w-68 shrink-0 lg:block xl:w-76">
+        <div className="hidden h-full w-72 shrink-0 lg:block xl:w-80">
           <WardrobeSidebar
             items={allGarments}
             activeCategory={activeCategory}
@@ -750,6 +821,8 @@ export default function App() {
               setUploadCategory(cat);
               setUploadOpen(true);
             }}
+            onOpenBatchUpload={() => setBatchUploadOpen(true)}
+            onOpenMatrix={() => setMatrixOpen(true)}
           />
         </div>
 
@@ -778,27 +851,12 @@ export default function App() {
             />
           )}
 
-          {mirrorMode === 'turntable360' && (
-            <Turntable360View
-              looks={TURNAROUND_LOOKS}
-              activeLookId={turnaroundId}
-              onSelectLook={(id) => {
-                setTurnaroundId(id);
-                const turn = TURNAROUND_LOOKS.find((t) => t.id === id);
-                const curated = CURATED_LOOKS.find((l) => l.id === turn?.curatedLookId);
-                if (curated) {
-                  commitOutfit(curated.outfit);
-                  setModelId(curated.modelId);
-                }
-              }}
-            />
-          )}
-
           {mirrorMode === 'fit3d' && (
             <Runway3DView
               ref={runwayRef}
               morphs={morphs}
               bodyProfile={bodyProfile}
+              wornItems={wornItems}
               lighting={avatar3D.lighting}
               onChangeLighting={(lighting) =>
                 setAvatar3D((prev) => ({ ...prev, lighting }))
@@ -850,6 +908,77 @@ export default function App() {
             />
           )}
 
+          {/* Auto-Closet Runway Carousel Floating Bar */}
+          {activeCarouselItem && (
+            <div className="absolute top-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-[#D6B485]/45 bg-[#181614]/92 px-3.5 py-2 text-xs text-[#F7F4EF] shadow-2xl backdrop-blur-md">
+              <button
+                type="button"
+                onClick={() => {
+                  const prevIdx =
+                    (carouselIdx - 1 + carouselQueue.length) % carouselQueue.length;
+                  setCarouselIdx(prevIdx);
+                  commitOutfit(carouselQueue[prevIdx]!.outfit);
+                }}
+                className="rounded-full p-1 hover:bg-white/15"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCarouselPlaying((v) => !v)}
+                className="rounded-full bg-[#C4654A] p-1 text-white"
+              >
+                {carouselPlaying ? (
+                  <Pause className="h-3 w-3" />
+                ) : (
+                  <Play className="h-3 w-3 fill-current" />
+                )}
+              </button>
+              <span className="max-w-44 truncate font-semibold">
+                {carouselIdx + 1}/{carouselQueue.length} · {activeCarouselItem.title}
+              </span>
+              <span className="font-mono text-[10px] text-[#D6B485]">
+                {activeCarouselItem.harmony.score}分
+              </span>
+              <button
+                type="button"
+                title="收藏该套组合"
+                onClick={() =>
+                  handleSaveLook(
+                    activeCarouselItem.title,
+                    '批量组套严选',
+                    activeCarouselItem.outfit
+                  )
+                }
+                className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] hover:bg-[#D6B485] hover:text-[#181614]"
+              >
+                <BookmarkPlus className="inline h-3 w-3 mr-0.5" />
+                收藏
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextIdx = (carouselIdx + 1) % carouselQueue.length;
+                  setCarouselIdx(nextIdx);
+                  commitOutfit(carouselQueue[nextIdx]!.outfit);
+                }}
+                className="rounded-full p-1 hover:bg-white/15"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCarouselPlaying(false);
+                  setCarouselQueue([]);
+                }}
+                className="ml-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] hover:bg-white/25"
+              >
+                结束
+              </button>
+            </div>
+          )}
+
           {/* Automated Pitch Tour Floating Caption */}
           {pitchActive && pitchCaption && (
             <div className="absolute top-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[#D6B485]/40 bg-[#181614]/92 px-5 py-2.5 text-xs font-medium text-[#F7F4EF] shadow-2xl backdrop-blur-md">
@@ -883,12 +1012,13 @@ export default function App() {
             curatedLooks={CURATED_LOOKS}
             onChangeBodyProfile={handleChangeBodyProfile}
             onGenerateStyle={handleGenerateStyle}
-            onSaveCurrentLook={handleSaveLook}
+            onSaveCurrentLook={(name, occ) => handleSaveLook(name, occ)}
             onApplyLook={handleApplyLook}
             onDeleteLook={handleDeleteLook}
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
             onOpenPoster={handleOpenPoster}
+            onOpenMatrix={() => setMatrixOpen(true)}
           />
         </div>
       </main>
@@ -907,16 +1037,16 @@ export default function App() {
           }`}
         >
           <Shirt className="h-3.5 w-3.5" />
-          胶囊衣橱 ({allGarments.length})
+          衣橱 ({allGarments.length})
         </button>
 
         <button
           type="button"
-          onClick={() => handleGenerateStyle('random')}
+          onClick={() => setMatrixOpen(true)}
           className="flex items-center gap-1.5 rounded-full bg-[#C4654A] px-4 py-2 text-xs font-semibold text-white"
         >
-          <Sparkles className="h-3.5 w-3.5" />
-          随机混搭
+          <Layers className="h-3.5 w-3.5" />
+          批量组套
         </button>
 
         <button
@@ -960,6 +1090,14 @@ export default function App() {
                   setUploadCategory(cat);
                   setUploadOpen(true);
                 }}
+                onOpenBatchUpload={() => {
+                  setMobileSheet('none');
+                  setBatchUploadOpen(true);
+                }}
+                onOpenMatrix={() => {
+                  setMobileSheet('none');
+                  setMatrixOpen(true);
+                }}
               />
             ) : (
               <StylingPanel
@@ -970,7 +1108,7 @@ export default function App() {
                 curatedLooks={CURATED_LOOKS}
                 onChangeBodyProfile={handleChangeBodyProfile}
                 onGenerateStyle={handleGenerateStyle}
-                onSaveCurrentLook={handleSaveLook}
+                onSaveCurrentLook={(name, occ) => handleSaveLook(name, occ)}
                 onApplyLook={(look) => {
                   handleApplyLook(look);
                   setMobileSheet('none');
@@ -981,6 +1119,10 @@ export default function App() {
                 onOpenPoster={() => {
                   setMobileSheet('none');
                   handleOpenPoster();
+                }}
+                onOpenMatrix={() => {
+                  setMobileSheet('none');
+                  setMatrixOpen(true);
                 }}
               />
             )}
@@ -994,6 +1136,26 @@ export default function App() {
         initialCategory={uploadCategory}
         onClose={() => setUploadOpen(false)}
         onConfirm={handleAddCustomItem}
+      />
+
+      <BatchUploadModal
+        open={batchUploadOpen}
+        onClose={() => setBatchUploadOpen(false)}
+        onImportBatch={handleImportBatch}
+      />
+
+      <OutfitMatrixModal
+        open={matrixOpen}
+        wardrobe={allGarments}
+        onClose={() => setMatrixOpen(false)}
+        onApplyCandidate={(cand) => {
+          commitOutfit(cand.outfit);
+          showToast(`已试穿「${cand.title}」`);
+        }}
+        onSaveCandidate={(cand) =>
+          handleSaveLook(cand.title, '批量组套严选', cand.outfit)
+        }
+        onStartCarousel={handleStartCarousel}
       />
 
       <PosterModal
