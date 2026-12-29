@@ -226,11 +226,11 @@ export function StudioHeader({
         <button
           type="button"
           onClick={onOpenExecutive}
-          title="立项与招标商业演示舱"
+          title="平台能力概览与实时遥测"
           className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#D6B485]/40 bg-[#D6B485]/12 px-2.5 py-1.5 text-xs font-semibold text-[#D6B485] transition hover:bg-[#D6B485] hover:text-[#121110] xl:px-3"
         >
           <BarChart3 className="h-3.5 w-3.5 shrink-0" />
-          <span className="hidden xl:inline">商业演示舱</span>
+          <span className="hidden xl:inline">能力概览</span>
         </button>
 
         <button
@@ -245,12 +245,12 @@ export function StudioHeader({
           {pitchActive ? (
             <>
               <Square className="h-3 w-3 fill-current" />
-              停止路演
+              停止导览
             </>
           ) : (
             <>
               <Play className="h-3 w-3 fill-current text-[#C4654A]" />
-              一键路演
+              自动导览
             </>
           )}
         </button>

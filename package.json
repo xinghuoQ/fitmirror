@@ -2,6 +2,13 @@
   "name": "fitmirror",
   "version": "3.0.0",
   "private": true,
+  "author": "xinghuoQ",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "homepage": "https://xinghuoq.github.io/fitmirror/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xinghuoQ/fitmirror.git"
+  },
   "description": "FitMirror Atelier — 浏览器端虚拟试衣与数字衣橱工作台（360° 动态试衣镜 · WebGL 3DGS 空间 · 三维量体尺码 · 本地智能去背与 OOTD 海报）",
   "type": "module",
   "scripts": {

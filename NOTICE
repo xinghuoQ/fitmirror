@@ -1,0 +1,23 @@
+Required Notice: Copyright (c) 2026 xinghuoQ — FitMirror Atelier (https://github.com/xinghuoQ/fitmirror)
+
+# Licensing & Brand Notice
+
+## 1. Source Code License
+This software is licensed under the **PolyForm Noncommercial License 1.0.0** (see `./LICENSE`).
+- **Permitted**: Personal learning, academic research, experimentation, hobby projects, and noncommercial self-hosting, provided this `Required Notice:` and the license terms remain intact.
+- **Not Permitted Without Commercial License**: Any commercial use — including SaaS hosting, retail/e-commerce deployment, agency or client project delivery, paid demos, white-labeling, or commercial redistribution.
+
+## 2. Commercial Licensing
+For commercial licensing, brand customization, or enterprise deployment inquiries, please open an issue or reach out via GitHub:
+https://github.com/xinghuoQ/fitmirror
+
+## 3. Brand Identity & Demonstration Media
+- The **FitMirror Atelier** name, logo mark, and visual identity remain the property of the author; the PolyForm Noncommercial License does not grant trademark rights.
+- Built-in demonstration photos, 360° videos, 3DGS demo splat (`public/assets/`), and documentation visuals (`docs/images/`) are provided solely for noncommercial demonstration of this repository and may not be extracted or redistributed for commercial marketing or competing products.
+
+## 4. Third-Party Open-Source Acknowledgements
+This project builds upon open-source software and optional community models, each governed by its own respective license:
+- React & React DOM (MIT)
+- Three.js & Three.js example rigged character asset `Xbot.glb` (MIT)
+- Tailwind CSS (MIT) & Lucide Icons (ISC)
+- Optional Google Colab pipeline dependencies (`colab/`): FastAPI, PyTorch, BiRefNet / rembg, CatVTON, LGM, gsplat, and cloudflared — subject to their respective upstream licenses.

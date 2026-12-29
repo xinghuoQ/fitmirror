@@ -56,10 +56,10 @@ export function ExecutiveModal({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
           <div>
             <p className="text-[10px] font-semibold tracking-[0.28em] text-[#D6B485] uppercase">
-              FitMirror Atelier Enterprise · 立项与招标商业演示舱
+              FitMirror Atelier · 能力概览与架构洞察
             </p>
             <h2 className="mt-0.5 font-serif text-xl font-semibold">
-              智慧虚拟试衣间平台 — 商业价值、实时遥测与演进架构
+              智能数字试衣工作室 — 实时遥测、技术能力与演进架构
             </h2>
           </div>
 
@@ -73,7 +73,7 @@ export function ExecutiveModal({
               className="flex items-center gap-1.5 rounded-full bg-[#C4654A] px-4 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-[#D57458]"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
-              启动一键路演自动演示
+              启动自动导览演示
             </button>
             <button
               type="button"
@@ -176,7 +176,7 @@ export function ExecutiveModal({
             <div className="rounded-2xl border border-white/10 bg-white/5 p-5 md:col-span-7">
               <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#D6B485] uppercase">
                 <Cpu className="h-4 w-4" />
-                四大可交付技术壁垒（直接对齐招标评分项）
+                四大核心技术能力
               </h3>
               <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {[
@@ -215,7 +215,7 @@ export function ExecutiveModal({
           <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
             <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#D6B485] uppercase">
               <Award className="h-4 w-4" />
-              立项交付与商业化三阶段演进路线（详文档见 docs/PROPOSAL.md & docs/RFP_TECH_SPEC.md）
+              三阶段演进路线（架构细节见 docs/ARCHITECTURE.md）
             </h3>
             <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
               {[

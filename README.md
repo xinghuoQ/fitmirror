@@ -116,6 +116,15 @@ npm run preview
 
 </details>
 
+## 许可与商用说明
+
+本项目源代码采用 [PolyForm Noncommercial 1.0.0](./LICENSE) 协议公开，品牌视觉与内置演示素材归属见 [NOTICE](./NOTICE)。
+
+- **免费开放**：个人学习、技术研究、本地体验及非商业自部署均可免费使用与交流，欢迎点亮 **Star** 或提交 Issue。
+- **商业授权**：如需用于商业产品集成、SaaS 服务、品牌门店/电商上线、外包交付或去标识定制开发，请先通过 GitHub 联系作者获取商业授权。
+
 ---
 
 FitMirror Atelier 用于日常穿搭预览、数字衣橱管理与浏览器端 3DGS 展示。三维量体与尺码建议基于通用版型模型估算，实际合身度请以具体品牌尺码表与面料特性为准。
+
+[PolyForm Noncommercial 1.0.0](./LICENSE) · [版权与商业授权说明](./NOTICE)

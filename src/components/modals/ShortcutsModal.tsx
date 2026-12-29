@@ -1,4 +1,4 @@
-import { Keyboard, X } from 'lucide-react';
+import { ExternalLink, Keyboard, Star, X } from 'lucide-react';
 
 interface ShortcutsModalProps {
   open: boolean;
@@ -12,7 +12,7 @@ const SHORTCUTS = [
   { key: 'Ctrl / ⌘ + Z', desc: '撤销上一步穿搭调整' },
   { key: 'Ctrl / ⌘ + Shift + Z', desc: '重做穿搭调整' },
   { key: 'T', desc: '一键切换「塞衣角 / 自然垂坠」叠穿层级' },
-  { key: 'Esc', desc: '退出大屏模式 / 自动路演 / 连穿走秀' },
+  { key: 'Esc', desc: '退出大屏模式 / 自动导览 / 连穿走秀' },
   { key: '?', desc: '打开或关闭本快捷键说明' },
 ];
 
@@ -54,6 +54,19 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
               </kbd>
             </div>
           ))}
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#EAE4DA] pt-3.5 text-[11px] text-[#78716A]">
+          <span>FitMirror Atelier · PolyForm Noncommercial 1.0.0</span>
+          <a
+            href="https://github.com/xinghuoQ/fitmirror"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-full border border-[#DCD4C8] bg-white px-2.5 py-1 font-semibold text-[#181614] transition hover:border-[#C4654A] hover:text-[#C4654A]"
+          >
+            <Star className="h-3 w-3 text-[#C4654A]" />
+            GitHub
+            <ExternalLink className="h-2.5 w-2.5 opacity-60" />
+          </a>
         </div>
       </div>
     </div>

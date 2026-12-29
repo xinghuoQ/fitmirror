@@ -76,12 +76,12 @@ describe('posterExporter', () => {
       wornItems: { top, bottom },
       harmony,
       bodyProfile: DEFAULT_BODY_PROFILE,
-      title: '秋季法式立项方案',
+      title: '秋季法式通勤造型',
     });
 
     expect(url).toBe('data:image/png;base64,MOCK_POSTER');
     expect(mockCtx.drawImage).toHaveBeenCalled();
-    expect(mockCtx.fillText).toHaveBeenCalledWith('秋季法式立项方案', 68, 142);
+    expect(mockCtx.fillText).toHaveBeenCalledWith('秋季法式通勤造型', 68, 142);
   });
 
   it('uses customStageDataUrl directly when exporting from 3D Runway view', async () => {
