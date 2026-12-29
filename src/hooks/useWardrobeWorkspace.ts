@@ -23,6 +23,10 @@ import {
 } from '@/core/sizeEngine';
 import { createWardrobeStorage } from '@/core/storage';
 import {
+  defaultExtensionRegistry,
+  emitTelemetryEvent,
+} from '@/core/extensionRegistry';
+import {
   CURATED_LOOKS,
   MODEL_PRESETS,
   SCENE_PRESETS,
@@ -372,6 +376,37 @@ export function useWardrobeWorkspace(
     [onNotify]
   );
 
+  const importCatalogItems = useCallback(
+    (items: GarmentItem[], sourceName: string) => {
+      if (items.length === 0) return;
+      const incomingIds = new Set(items.map((item) => item.id));
+      setCustomItems((prev) => [
+        ...items,
+        ...prev.filter((existing) => !incomingIds.has(existing.id)),
+      ]);
+      void Promise.all(items.map((item) => storage.saveCustomItem(item)));
+      setRackIds((prev) => {
+        const next = new Set(prev);
+        for (const item of items) next.add(item.id);
+        void storage.saveMeta('rackIds', [...next]);
+        return next;
+      });
+      setTelemetry((prev) => ({
+        ...prev,
+        customUploads: prev.customUploads + items.length,
+      }));
+      emitTelemetryEvent(defaultExtensionRegistry, {
+        type: 'catalog_imported',
+        sourceName,
+        count: items.length,
+        timestamp: Date.now(),
+      });
+      if (items[0]) setActiveCategory(items[0].category);
+      onNotify(`已从「${sourceName}」导入 ${items.length} 件目录单品并挂入试衣架`);
+    },
+    [onNotify]
+  );
+
   const deleteCustomItem = useCallback(
     (id: string) => {
       const target = customItems.find((item) => item.id === id);
@@ -554,6 +589,7 @@ export function useWardrobeWorkspace(
     addCustomModel,
     addCustomItem,
     importBatchItems,
+    importCatalogItems,
     deleteCustomItem,
     saveLook,
     applyLook,

@@ -739,7 +739,11 @@ export default function App() {
             health={colab.health}
             onClose={() => setComputeOpen(false)}
             onConnected={(url, status) => {
-              colab.connect(url, status);
+              colab.connect({
+                providerId: status.providerId,
+                endpoint: url,
+                health: status,
+              });
               setComputeOpen(false);
             }}
             onDisconnect={colab.disconnect}
