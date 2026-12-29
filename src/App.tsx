@@ -859,11 +859,12 @@ export default function App() {
               <button
                 key={id}
                 type="button"
+                aria-pressed={mirrorMode === id}
                 onClick={() => handleSwitchMode(id)}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                   mirrorMode === id
                     ? 'studio-btn-primary shadow-xs'
-                    : 'studio-text-muted hover:opacity-100'
+                    : 'bg-transparent studio-text-muted hover:opacity-100'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />

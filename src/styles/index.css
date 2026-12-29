@@ -78,10 +78,8 @@
 }
 
 .studio-header {
-  background-color: var(--studio-header);
+  background-color: var(--studio-panel);
   border-color: var(--studio-border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 
 .studio-panel {
