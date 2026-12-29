@@ -480,6 +480,9 @@ export const CURATED_LOOKS: SavedLook[] = [
     modelId: 'female',
     sceneId: 'street',
     photorealisticUrl: asset('looks/look-female-street.jpg'),
+    motionVideos: {
+      spin360: asset('videos/female-street-spin360.mp4'),
+    },
     createdAt: 3,
     isCurated: true,
     outfit: {
@@ -507,6 +510,9 @@ export const CURATED_LOOKS: SavedLook[] = [
     modelId: 'female',
     sceneId: 'atelier',
     photorealisticUrl: asset('looks/look-female-cozy.jpg'),
+    motionVideos: {
+      spin360: asset('videos/female-cozy-spin360.mp4'),
+    },
     createdAt: 4,
     isCurated: true,
     outfit: {
@@ -535,6 +541,8 @@ export const CURATED_LOOKS: SavedLook[] = [
     photorealisticUrl: asset('looks/look-male-street.jpg'),
     motionVideos: {
       spin360: asset('videos/male-spin360.mp4'),
+      action: asset('videos/male-street-pose.mp4'),
+      actionLabel: '街拍步态·摆拍',
     },
     createdAt: 5,
     isCurated: true,
@@ -564,6 +572,9 @@ export const CURATED_LOOKS: SavedLook[] = [
     modelId: 'male',
     sceneId: 'atelier',
     photorealisticUrl: asset('looks/look-male-tailored.jpg'),
+    motionVideos: {
+      spin360: asset('videos/male-tailored-spin360.mp4'),
+    },
     createdAt: 6,
     isCurated: true,
     outfit: {
