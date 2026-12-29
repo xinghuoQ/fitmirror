@@ -9,18 +9,15 @@ import {
   Move,
   Pause,
   Play,
-  RotateCcw,
   RotateCw,
   Sparkles,
-  SunMedium,
-  Trash2,
   UserPlus,
   Wand2,
-  X,
   ZoomIn,
 } from 'lucide-react';
 import { computeEditorialZIndex } from '@/core/outfitEngine';
 import type { AvatarMorphScales } from '@/core/sizeEngine';
+import { FitInspectorDrawer } from './FitInspectorDrawer';
 import {
   CATEGORIES,
   DEFAULT_FIT_TRANSFORM,
@@ -335,7 +332,7 @@ export function EditorialMirror({
         className="absolute top-3.5 right-4 left-4 z-40 flex flex-wrap items-center justify-between gap-2"
         onClick={(e) => e.stopPropagation()}
       >
-        {photorealUrl ? (
+        {isPhotorealFrame ? (
           <div className={`flex flex-wrap items-center gap-0.5 rounded-full p-1 shadow-lg ${pillClass}`}>
             {spinUrl && (
               <button
@@ -398,11 +395,7 @@ export function EditorialMirror({
                 setStageMode('layer');
                 setSpinPlaying(false);
               }}
-              className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                effectiveMode === 'layer'
-                  ? 'bg-[#D6B485] text-[#121110]'
-                  : 'opacity-75 hover:opacity-100'
-              }`}
+              className="flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold opacity-75 transition hover:opacity-100"
             >
               <Wand2 className="h-3.5 w-3.5" />
               自由叠穿层
@@ -457,10 +450,17 @@ export function EditorialMirror({
               {colabConnected ? 'CatVTON 真人实穿' : '接 Colab T4 真试穿'}
             </button>
 
-            {closestCuratedLook && (
+            {(matchedPhotorealisticLook || closestCuratedLook) && (
               <button
                 type="button"
-                onClick={() => onApplyLook(closestCuratedLook)}
+                onClick={() => {
+                  if (matchedPhotorealisticLook) {
+                    setStageMode(spinUrl ? 'spin360' : 'still');
+                    setSpinPlaying(Boolean(spinUrl));
+                  } else if (closestCuratedLook) {
+                    onApplyLook(closestCuratedLook);
+                  }
+                }}
                 className="glass-pill-dark flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#D6B485] shadow-md transition hover:bg-[#D6B485] hover:text-[#121110]"
               >
                 <Sparkles className="h-3 w-3" />
@@ -829,140 +829,15 @@ export function EditorialMirror({
 
       {/* Floating Fit Inspector Drawer (Live Layer Mode) */}
       {!isPhotorealFrame && selectedCategory && selectedItem && (
-        <div
-          className="glass-pill-dark absolute right-4 bottom-16 z-50 w-72 rounded-2xl p-4 shadow-2xl"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span
-                className="h-3.5 w-3.5 rounded-full border border-white/25"
-                style={{ backgroundColor: selectedItem.dominantColor }}
-              />
-              <div>
-                <p className="text-xs font-semibold leading-tight text-[#F4EFE6]">
-                  {selectedItem.name}
-                </p>
-                <p className="text-[10px] text-[#A49B90]">版型贴合微调 · Fit Inspector</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                title="重置位置"
-                onClick={() => onResetFit(selectedCategory)}
-                className="rounded-lg p-1.5 text-[#A49B90] hover:bg-white/10 hover:text-white"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                title="脱下该单品"
-                onClick={() => {
-                  onRemoveSlot(selectedCategory);
-                  onSelectCategory(null);
-                }}
-                className="rounded-lg p-1.5 text-[#A49B90] hover:bg-red-500/20 hover:text-red-400"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                title="关闭"
-                onClick={() => onSelectCategory(null)}
-                className="rounded-lg p-1.5 text-[#A49B90] hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-2.5 text-xs">
-            <label className="block">
-              <div className="mb-1 flex justify-between text-[11px] text-[#C8C0B4]">
-                <span>缩放比例</span>
-                <span className="font-mono text-[#D6B485]">
-                  {Math.round(selectedFit.scale * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0.55}
-                max={1.65}
-                step={0.02}
-                value={selectedFit.scale}
-                onChange={(e) =>
-                  onUpdateFit(selectedCategory, { scale: Number(e.target.value) })
-                }
-                className="atelier-range w-full"
-              />
-            </label>
-
-            <label className="block">
-              <div className="mb-1 flex justify-between text-[11px] text-[#C8C0B4]">
-                <span>倾角旋转</span>
-                <span className="font-mono text-[#D6B485]">{selectedFit.rotation}°</span>
-              </div>
-              <input
-                type="range"
-                min={-30}
-                max={30}
-                step={1}
-                value={selectedFit.rotation}
-                onChange={(e) =>
-                  onUpdateFit(selectedCategory, { rotation: Number(e.target.value) })
-                }
-                className="atelier-range w-full"
-              />
-            </label>
-
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <label className="block">
-                <div className="mb-1 flex items-center justify-between text-[11px] text-[#C8C0B4]">
-                  <span className="flex items-center gap-1">
-                    <SunMedium className="h-3 w-3" /> 光感
-                  </span>
-                  <span className="font-mono text-[#D6B485]">
-                    {Math.round(selectedFit.brightness * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0.75}
-                  max={1.25}
-                  step={0.02}
-                  value={selectedFit.brightness}
-                  onChange={(e) =>
-                    onUpdateFit(selectedCategory, { brightness: Number(e.target.value) })
-                  }
-                  className="atelier-range w-full"
-                />
-              </label>
-
-              <label className="block">
-                <div className="mb-1 flex items-center justify-between text-[11px] text-[#C8C0B4]">
-                  <span className="flex items-center gap-1">
-                    <Sparkles className="h-3 w-3" /> 投影
-                  </span>
-                  <span className="font-mono text-[#D6B485]">
-                    {Math.round(selectedFit.shadow * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={selectedFit.shadow}
-                  onChange={(e) =>
-                    onUpdateFit(selectedCategory, { shadow: Number(e.target.value) })
-                  }
-                  className="atelier-range w-full"
-                />
-              </label>
-            </div>
-          </div>
-        </div>
+        <FitInspectorDrawer
+          category={selectedCategory}
+          item={selectedItem}
+          fit={selectedFit}
+          onUpdateFit={onUpdateFit}
+          onResetFit={onResetFit}
+          onRemoveSlot={onRemoveSlot}
+          onClose={() => onSelectCategory(null)}
+        />
       )}
     </div>
   );
