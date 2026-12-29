@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Eye,
   Film,
@@ -11,6 +11,7 @@ import {
   Sparkles,
   SunMedium,
   Trash2,
+  UserPlus,
   Wand2,
   X,
   ZoomIn,
@@ -37,6 +38,8 @@ interface EditorialMirrorProps {
   outfit: OutfitState;
   wornItems: Partial<Record<GarmentCategory, GarmentItem | null>>;
   morphs: AvatarMorphScales;
+  palette: string[];
+  studioTheme: 'obsidian' | 'ivory';
   matchedPhotorealisticLook: SavedLook | null;
   curatedLooks: SavedLook[];
   selectedCategory: GarmentCategory | null;
@@ -50,6 +53,7 @@ interface EditorialMirrorProps {
   scenes: readonly ScenePreset[];
   onChangeModel: (id: ModelPreset['id']) => void;
   onChangeScene: (id: ScenePreset['id']) => void;
+  onOpenCustomModelUpload: () => void;
 }
 
 export function EditorialMirror({
@@ -58,6 +62,8 @@ export function EditorialMirror({
   outfit,
   wornItems,
   morphs,
+  palette,
+  studioTheme,
   matchedPhotorealisticLook,
   curatedLooks,
   selectedCategory,
@@ -71,6 +77,7 @@ export function EditorialMirror({
   scenes,
   onChangeModel,
   onChangeScene,
+  onOpenCustomModelUpload,
 }: EditorialMirrorProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const spinVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -87,6 +94,7 @@ export function EditorialMirror({
     pctY: 50,
     visible: false,
   });
+  const [parallax, setParallax] = useState({ rx: 0, ry: 0 });
   const [scanTick, setScanTick] = useState(0);
 
   const scrubRef = useRef<{ startX: number; startTime: number } | null>(null);
@@ -104,7 +112,28 @@ export function EditorialMirror({
     matchedPhotorealisticLook?.motionVideos?.actionLabel ?? 'T台走秀';
   const photorealUrl = matchedPhotorealisticLook?.photorealisticUrl ?? null;
 
-  // Pick the richest available mode automatically when switching looks
+  // Find closest curated AI look when user is in Free-Mix Layer mode so they can snap back in 1 click
+  const closestCuratedLook = useMemo(() => {
+    const candidates = curatedLooks.filter((l) => Boolean(l.photorealisticUrl));
+    if (candidates.length === 0) return null;
+    let best = candidates[0]!;
+    let bestScore = -1;
+    for (const look of candidates) {
+      let score = look.modelId === model.id ? 2 : 0;
+      for (const cat of CATEGORIES) {
+        if (outfit.slots[cat.id] && look.outfit.slots[cat.id] === outfit.slots[cat.id]) {
+          score += 3;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = look;
+      }
+    }
+    return best;
+  }, [curatedLooks, outfit.slots, model.id]);
+
+  // Pick richest available mode automatically when switching curated looks
   useEffect(() => {
     if (!photorealUrl) {
       setStageMode('layer');
@@ -138,17 +167,20 @@ export function EditorialMirror({
           : stageMode;
 
   const isPhotorealFrame = effectiveMode !== 'layer';
-  const isDark = Boolean(scene.darkUi) && !isPhotorealFrame;
-  const pillClass = isDark
-    ? 'glass-pill-dark text-[#F7F4EF]'
-    : 'glass-pill text-[#181614]';
+  const isDarkStage =
+    studioTheme === 'obsidian' || (Boolean(scene.darkUi) && !isPhotorealFrame);
+  const pillClass = isDarkStage ? 'glass-pill-dark' : 'glass-pill-light';
 
   const selectedItem = selectedCategory ? wornItems[selectedCategory] ?? null : null;
   const selectedFit = selectedCategory
     ? outfit.fits[selectedCategory] ?? DEFAULT_FIT_TRANSFORM
     : DEFAULT_FIT_TRANSFORM;
 
-  // ---- Interactive 360° Video Scrubbing (Drag anywhere left/right!) ----
+  // Dynamic ambient color aura synced to outfit dominant palette
+  const auraPrimary = palette[0] ?? '#D6B485';
+  const auraSecondary = palette[1] ?? '#C4654A';
+
+  // ---- Interactive 360° Video Scrubbing ----
   const handleSpinPointerDown = (e: React.PointerEvent) => {
     if (effectiveMode !== 'spin360') return;
     const vid = spinVideoRef.current;
@@ -161,6 +193,17 @@ export function EditorialMirror({
 
   const handleStagePointerMove = (e: React.PointerEvent) => {
     const stage = stageRef.current;
+
+    // Subtle 2.5D depth parallax in Free-Mix Layer mode
+    if (stage && !isPhotorealFrame && !dragStateRef.current) {
+      const rect = stage.getBoundingClientRect();
+      const nx = ((e.clientX - rect.left) / Math.max(rect.width, 1) - 0.5) * 2;
+      const ny = ((e.clientY - rect.top) / Math.max(rect.height, 1) - 0.5) * 2;
+      setParallax({
+        rx: Math.max(-2.6, Math.min(2.6, -ny * 2.2)),
+        ry: Math.max(-3.2, Math.min(3.2, nx * 2.8)),
+      });
+    }
 
     // 2.5x Fabric Inspection Loupe in Still mode
     if (stage && effectiveMode === 'still' && loupeEnabled && !peekBase) {
@@ -235,11 +278,24 @@ export function EditorialMirror({
       className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden select-none"
       style={{
         background: isPhotorealFrame
-          ? 'linear-gradient(180deg, #F3EFE8 0%, #E7E0D5 100%)'
+          ? studioTheme === 'obsidian'
+            ? 'radial-gradient(ellipse at 50% 42%, #24211D 0%, #0E0D0C 82%)'
+            : 'linear-gradient(180deg, #F3EFE8 0%, #E5DDD0 100%)'
           : scene.gradient,
       }}
       onClick={() => onSelectCategory(null)}
     >
+      {/* Dynamic Outfit-Synced Ambient Color Aura */}
+      <div
+        className="pointer-events-none absolute inset-0 transition-all duration-700"
+        style={{
+          background:
+            studioTheme === 'obsidian'
+              ? `radial-gradient(circle at 46% 42%, ${auraPrimary}30 0%, transparent 52%), radial-gradient(circle at 58% 58%, ${auraSecondary}24 0%, transparent 55%)`
+              : `radial-gradient(circle at 46% 42%, ${auraPrimary}26 0%, transparent 52%), radial-gradient(circle at 58% 58%, ${auraSecondary}1C 0%, transparent 55%)`,
+        }}
+      />
+
       {/* Editorial Scene Backdrop (Live Free-Mix Layer Mode) */}
       {!isPhotorealFrame && scene.imageUrl && (
         <img
@@ -253,19 +309,19 @@ export function EditorialMirror({
       <div
         className="pointer-events-none absolute inset-0"
         style={{
-          background: isDark
-            ? 'radial-gradient(ellipse at 50% 45%, transparent 32%, rgba(12,10,9,0.65) 100%)'
-            : 'radial-gradient(ellipse at 50% 45%, transparent 48%, rgba(24,22,20,0.09) 100%)',
+          background: isDarkStage
+            ? 'radial-gradient(ellipse at 50% 45%, transparent 32%, rgba(8,7,6,0.68) 100%)'
+            : 'radial-gradient(ellipse at 50% 45%, transparent 48%, rgba(24,22,20,0.08) 100%)',
         }}
       />
 
-      {/* Top Controls: Model Action Bar (Unified 360° Spin + Catwalk + Loupe + Free Layer) */}
+      {/* Single-Row Architectural Top Controls */}
       <div
         className="absolute top-3.5 right-4 left-4 z-40 flex flex-wrap items-center justify-between gap-2"
         onClick={(e) => e.stopPropagation()}
       >
         {photorealUrl ? (
-          <div className="glass-pill flex flex-wrap items-center gap-1 rounded-full p-1 shadow-md">
+          <div className={`flex flex-wrap items-center gap-0.5 rounded-full p-1 shadow-lg ${pillClass}`}>
             {spinUrl && (
               <button
                 type="button"
@@ -275,11 +331,11 @@ export function EditorialMirror({
                 }}
                 className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
                   effectiveMode === 'spin360'
-                    ? 'bg-[#181614] text-[#F7F4EF]'
-                    : 'text-[#5C564F] hover:text-[#181614]'
+                    ? 'bg-[#D6B485] text-[#121110]'
+                    : 'opacity-75 hover:opacity-100'
                 }`}
               >
-                <RotateCw className="h-3.5 w-3.5 text-[#D6B485]" />
+                <RotateCw className="h-3.5 w-3.5" />
                 360° 拖拽旋转
               </button>
             )}
@@ -295,7 +351,7 @@ export function EditorialMirror({
                 className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
                   effectiveMode === 'action'
                     ? 'bg-[#C4654A] text-white'
-                    : 'text-[#5C564F] hover:text-[#181614]'
+                    : 'opacity-75 hover:opacity-100'
                 }`}
               >
                 <Film className="h-3.5 w-3.5" />
@@ -312,8 +368,8 @@ export function EditorialMirror({
               }}
               className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
                 effectiveMode === 'still'
-                  ? 'bg-[#181614] text-[#F7F4EF]'
-                  : 'text-[#5C564F] hover:text-[#181614]'
+                  ? 'bg-[#D6B485] text-[#121110]'
+                  : 'opacity-75 hover:opacity-100'
               }`}
             >
               <ZoomIn className="h-3.5 w-3.5" />
@@ -328,8 +384,8 @@ export function EditorialMirror({
               }}
               className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
                 effectiveMode === 'layer'
-                  ? 'bg-[#181614] text-[#F7F4EF]'
-                  : 'text-[#5C564F] hover:text-[#181614]'
+                  ? 'bg-[#D6B485] text-[#121110]'
+                  : 'opacity-75 hover:opacity-100'
               }`}
             >
               <Wand2 className="h-3.5 w-3.5" />
@@ -337,23 +393,43 @@ export function EditorialMirror({
             </button>
           </div>
         ) : (
-          <div className={`flex items-center gap-1 rounded-full p-1 shadow-sm ${pillClass}`}>
-            {models.map((m) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className={`flex items-center gap-0.5 rounded-full p-1 shadow-md ${pillClass}`}>
+              {models.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onChangeModel(m.id)}
+                  className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                    model.id === m.id
+                      ? 'bg-[#D6B485] text-[#121110] font-semibold'
+                      : 'opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  {m.name}
+                </button>
+              ))}
               <button
-                key={m.id}
                 type="button"
-                onClick={() => onChangeModel(m.id)}
-                className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
-                  model.id === m.id
-                    ? isDark
-                      ? 'bg-[#F7F4EF] text-[#181614]'
-                      : 'bg-[#181614] text-[#F7F4EF]'
-                    : 'opacity-75 hover:opacity-100'
-                }`}
+                title="上传本人或品牌专属全身模特照"
+                onClick={onOpenCustomModelUpload}
+                className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-[#D6B485] transition hover:bg-white/10"
               >
-                {m.name}
+                <UserPlus className="h-3 w-3" />
+                上传模特
               </button>
-            ))}
+            </div>
+
+            {closestCuratedLook && (
+              <button
+                type="button"
+                onClick={() => onApplyLook(closestCuratedLook)}
+                className="glass-pill-dark flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#D6B485] shadow-md transition hover:bg-[#D6B485] hover:text-[#121110]"
+              >
+                <Sparkles className="h-3 w-3" />
+                切回 AI 360° 实拍
+              </button>
+            )}
           </div>
         )}
 
@@ -363,10 +439,10 @@ export function EditorialMirror({
             <button
               type="button"
               onClick={() => setSpinPlaying((v) => !v)}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm transition ${
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-md transition ${
                 spinPlaying
                   ? 'bg-[#C4654A] text-white'
-                  : 'glass-pill text-[#181614] hover:bg-white'
+                  : `${pillClass} hover:opacity-100`
               }`}
             >
               {spinPlaying ? (
@@ -389,7 +465,7 @@ export function EditorialMirror({
               onPointerDown={() => setPeekBase(true)}
               onPointerUp={() => setPeekBase(false)}
               onPointerLeave={() => setPeekBase(false)}
-              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium shadow-sm transition ${pillClass}`}
+              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium shadow-md transition ${pillClass}`}
             >
               <Eye className="h-3.5 w-3.5" />
               对比素模
@@ -397,7 +473,7 @@ export function EditorialMirror({
           )}
 
           {!isPhotorealFrame && (
-            <div className={`flex items-center gap-1 rounded-full p-1 shadow-sm ${pillClass}`}>
+            <div className={`hidden items-center gap-0.5 rounded-full p-1 shadow-md sm:flex ${pillClass}`}>
               {scenes.map((s) => (
                 <button
                   key={s.id}
@@ -405,9 +481,7 @@ export function EditorialMirror({
                   onClick={() => onChangeScene(s.id)}
                   className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
                     scene.id === s.id
-                      ? isDark
-                        ? 'bg-[#F7F4EF] text-[#181614]'
-                        : 'bg-[#181614] text-[#F7F4EF]'
+                      ? 'bg-[#D6B485] text-[#121110] font-semibold'
                       : 'opacity-75 hover:opacity-100'
                   }`}
                 >
@@ -419,7 +493,7 @@ export function EditorialMirror({
         </div>
       </div>
 
-      {/* Central Full-Length Mirror Stage */}
+      {/* Central Full-Length Flagship Mirror Stage */}
       <div
         ref={stageRef}
         onPointerDown={handleSpinPointerDown}
@@ -427,17 +501,26 @@ export function EditorialMirror({
         onPointerUp={handleSpinPointerUp}
         onPointerLeave={() => {
           scrubRef.current = null;
+          setParallax({ rx: 0, ry: 0 });
           setLoupePos((p) => ({ ...p, visible: false }));
         }}
+        style={
+          !isPhotorealFrame
+            ? {
+                transform: `perspective(1200px) rotateX(${parallax.rx}deg) rotateY(${parallax.ry}deg)`,
+                transition: 'transform 220ms ease-out',
+              }
+            : undefined
+        }
         className={`relative ${
           effectiveMode === 'spin360' || effectiveMode === 'action'
-            ? 'aspect-[9/16] h-[75%] max-h-[780px] max-w-[92%]'
-            : 'aspect-[3/4] h-[75%] max-h-[780px] max-w-[92%]'
+            ? 'aspect-[9/16] h-[78%] max-h-[820px] max-w-[92%]'
+            : 'aspect-[3/4] h-[78%] max-h-[820px] max-w-[92%]'
         } ${
           isPhotorealFrame
-            ? `overflow-hidden rounded-3xl bg-[#F2EDE5] shadow-[0_24px_60px_rgba(24,22,20,0.16)] ring-1 ring-black/8 ${
-                effectiveMode === 'spin360' ? 'cursor-ew-resize' : ''
-              }`
+            ? `overflow-hidden rounded-[28px] bg-[#EFEBE3] shadow-[0_28px_72px_rgba(0,0,0,0.42)] ring-1 ${
+                studioTheme === 'obsidian' ? 'ring-[#D6B485]/30' : 'ring-black/10'
+              } ${effectiveMode === 'spin360' ? 'cursor-ew-resize' : ''}`
             : 'animate-breathe'
         }`}
       >
@@ -462,8 +545,8 @@ export function EditorialMirror({
               className="pointer-events-none h-full w-full object-cover object-center"
             />
 
-            {/* Live Interactive 360° Compass Pill */}
-            <div className="glass-pill-dark pointer-events-none absolute top-3.5 left-3.5 flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-medium text-[#F7F4EF]">
+            {/* Live Interactive 360° Compass HUD */}
+            <div className="glass-pill-dark pointer-events-none absolute top-3.5 left-3.5 flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-medium">
               <RotateCw className="h-3 w-3 text-[#D6B485]" />
               <span className="font-mono font-bold text-[#D6B485]">{spinAngleDeg}°</span>
               <span className="opacity-85">左右拖拽模特实时 360° 旋转</span>
@@ -481,7 +564,7 @@ export function EditorialMirror({
               playsInline
               className="pointer-events-none h-full w-full object-cover object-center"
             />
-            <div className="glass-pill-dark pointer-events-none absolute top-3.5 left-3.5 flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-medium text-[#F7F4EF]">
+            <div className="glass-pill-dark pointer-events-none absolute top-3.5 left-3.5 flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-medium">
               <span className="h-2 w-2 animate-pulse rounded-full bg-[#C4654A]" />
               <span>真实动态演播 · {actionLabel}</span>
             </div>
@@ -507,7 +590,7 @@ export function EditorialMirror({
             {/* 2.5x Luxury Fabric Loupe */}
             {effectiveMode === 'still' && loupeEnabled && loupePos.visible && !peekBase && (
               <div
-                className="pointer-events-none absolute z-30 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#D6B485] shadow-[0_14px_36px_rgba(0,0,0,0.35)] ring-4 ring-white/40"
+                className="pointer-events-none absolute z-30 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#D6B485] shadow-[0_14px_36px_rgba(0,0,0,0.45)] ring-4 ring-white/35"
                 style={{
                   left: loupePos.x,
                   top: loupePos.y,
@@ -517,13 +600,13 @@ export function EditorialMirror({
                   backgroundPosition: `${loupePos.pctX}% ${loupePos.pctY}%`,
                 }}
               >
-                <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-[#181614]/80 px-2 py-0.5 font-mono text-[9px] text-[#D6B485]">
+                <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-[#121110]/85 px-2 py-0.5 font-mono text-[9px] text-[#D6B485]">
                   2.5× 织物细节
                 </span>
               </div>
             )}
 
-            <div className="pointer-events-none absolute right-3.5 bottom-3.5 rounded-full bg-black/45 px-3 py-1 text-[10px] font-medium tracking-wider text-white/90 backdrop-blur-md">
+            <div className="pointer-events-none absolute right-3.5 bottom-3.5 rounded-full bg-black/50 px-3 py-1 text-[10px] font-medium tracking-wider text-white/90 backdrop-blur-md">
               {peekBase
                 ? '素模原貌参考'
                 : loupeEnabled
@@ -533,11 +616,11 @@ export function EditorialMirror({
           </>
         ) : (
           <>
-            {/* Live Free-Mix Layered Mode (for user bulk-uploaded clothes & arbitrary combos) */}
+            {/* Live Free-Mix Layered Mode with Studio Lighting Cohesion */}
             <div
-              className="pointer-events-none absolute bottom-[4.5%] left-1/2 h-[3.2%] w-[44%] -translate-x-1/2 rounded-full blur-md"
+              className="pointer-events-none absolute bottom-[4.5%] left-1/2 h-[3.4%] w-[46%] -translate-x-1/2 rounded-full blur-md"
               style={{
-                background: isDark ? 'rgba(0,0,0,0.68)' : 'rgba(24,22,20,0.22)',
+                background: isDarkStage ? 'rgba(0,0,0,0.72)' : 'rgba(24,22,20,0.24)',
               }}
             />
 
@@ -545,7 +628,7 @@ export function EditorialMirror({
               src={model.imageUrl}
               alt={model.name}
               draggable={false}
-              className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_14px_24px_rgba(24,22,20,0.16)] transition-transform duration-300"
+              className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_16px_26px_rgba(12,10,9,0.22)] transition-transform duration-300"
               style={{ transform: `scaleX(${modelWidthScale.toFixed(3)})` }}
             />
 
@@ -582,7 +665,7 @@ export function EditorialMirror({
                     className={`group absolute flex cursor-grab items-center justify-center active:cursor-grabbing ${
                       isSelected
                         ? 'rounded-xl ring-2 ring-[#C4654A] ring-offset-2 ring-offset-transparent'
-                        : 'hover:rounded-xl hover:ring-1 hover:ring-[#181614]/25'
+                        : 'hover:rounded-xl hover:ring-1 hover:ring-[#D6B485]/60'
                     }`}
                   >
                     <img
@@ -591,29 +674,38 @@ export function EditorialMirror({
                       draggable={false}
                       className="pointer-events-none h-full w-full object-contain transition-[filter] duration-150"
                       style={{
-                        filter: `brightness(${fit.brightness}) drop-shadow(0px 8px 12px rgba(24,22,20,${(fit.shadow * 0.34).toFixed(2)}))`,
+                        filter: `brightness(${(fit.brightness * (isDarkStage ? 0.94 : 1)).toFixed(2)}) contrast(1.03) drop-shadow(0px 10px 14px rgba(12,10,9,${(fit.shadow * 0.42).toFixed(2)}))`,
                       }}
                     />
                     {isSelected && (
-                      <span className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#181614] px-2.5 py-0.5 text-[10px] font-medium text-[#F7F4EF] shadow">
+                      <span className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#121110] px-2.5 py-0.5 text-[10px] font-medium text-[#D6B485] shadow-md">
                         {item.name} · 拖拽微调
                       </span>
                     )}
                   </div>
                 );
               })}
+
+            {/* Subtle Directional Studio Light Cohesion Overlay */}
+            <div
+              className="pointer-events-none absolute inset-0 z-[70] mix-blend-soft-light"
+              style={{
+                background:
+                  'linear-gradient(125deg, rgba(255,248,236,0.16) 0%, transparent 45%, rgba(18,16,14,0.22) 100%)',
+              }}
+            />
           </>
         )}
       </div>
 
-      {/* Bottom Curated Look Switcher (Clean single-line centered bar) */}
+      {/* Bottom Curated Look Switcher (All 6 Looks Visible Cleanly at 1440px) */}
       <div
-        className="pointer-events-none absolute right-4 bottom-3.5 left-4 z-40 flex items-center justify-center gap-2"
+        className="pointer-events-none absolute right-3 bottom-3.5 left-3 z-40 flex items-center justify-center gap-2"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="atelier-scroll glass-pill pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full p-1 shadow-md">
-          <span className="shrink-0 pr-1 pl-2.5 text-[10px] font-semibold tracking-wider text-[#B08A5A] uppercase">
-            AI 实拍造型
+        <div className={`atelier-scroll pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1 shadow-xl ${pillClass}`}>
+          <span className="hidden shrink-0 pr-0.5 pl-2 text-[9.5px] font-semibold tracking-[0.14em] text-[#D6B485] uppercase 2xl:inline">
+            LOOKS
           </span>
           {curatedLooks
             .filter((l) => Boolean(l.photorealisticUrl))
@@ -624,22 +716,28 @@ export function EditorialMirror({
                   key={look.id}
                   type="button"
                   onClick={() => onApplyLook(look)}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-[11px] font-semibold transition ${
+                  className={`flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-2 pl-1 text-[10.5px] font-semibold transition ${
                     active
-                      ? 'bg-[#181614] text-[#F7F4EF] shadow-xs'
-                      : 'text-[#46413B] hover:bg-black/5'
+                      ? 'bg-[#D6B485] text-[#121110] shadow-xs'
+                      : 'opacity-80 hover:opacity-100'
                   }`}
                 >
                   {look.photorealisticUrl && (
                     <img
                       src={look.photorealisticUrl}
                       alt=""
-                      className="h-5 w-5 rounded-full object-cover object-top ring-1 ring-black/15"
+                      className="h-4.5 w-4.5 rounded-full object-cover object-top ring-1 ring-black/20"
                     />
                   )}
                   <span>{look.name.split(' · ')[0]}</span>
                   {look.motionVideos?.spin360 && (
-                    <span className="rounded bg-[#D6B485]/25 px-1 text-[8px] font-bold text-[#B08A5A]">
+                    <span
+                      className={`rounded px-1 text-[8px] font-bold ${
+                        active
+                          ? 'bg-[#121110]/20 text-[#121110]'
+                          : 'bg-[#D6B485]/20 text-[#D6B485]'
+                      }`}
+                    >
                       360°
                     </span>
                   )}
@@ -653,7 +751,7 @@ export function EditorialMirror({
             <button
               type="button"
               onClick={onToggleTuckTop}
-              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium shadow-sm transition ${
+              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium shadow-md transition ${
                 outfit.tuckTop ? 'bg-[#C4654A] text-white' : pillClass
               }`}
             >
@@ -666,7 +764,7 @@ export function EditorialMirror({
               onPointerDown={() => setPeekBase(true)}
               onPointerUp={() => setPeekBase(false)}
               onPointerLeave={() => setPeekBase(false)}
-              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium shadow-sm transition ${pillClass}`}
+              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium shadow-md transition ${pillClass}`}
             >
               <Eye className="h-3.5 w-3.5" />
               对比素模
@@ -683,18 +781,20 @@ export function EditorialMirror({
       {/* Floating Fit Inspector Drawer (Live Layer Mode) */}
       {!isPhotorealFrame && selectedCategory && selectedItem && (
         <div
-          className="glass-pill absolute right-4 bottom-16 z-50 w-72 rounded-2xl p-4 text-[#181614] shadow-2xl"
+          className="glass-pill-dark absolute right-4 bottom-16 z-50 w-72 rounded-2xl p-4 shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span
-                className="h-3.5 w-3.5 rounded-full border border-black/15"
+                className="h-3.5 w-3.5 rounded-full border border-white/25"
                 style={{ backgroundColor: selectedItem.dominantColor }}
               />
               <div>
-                <p className="text-xs font-semibold leading-tight">{selectedItem.name}</p>
-                <p className="text-[10px] text-[#847D74]">版型贴合微调 · Fit Inspector</p>
+                <p className="text-xs font-semibold leading-tight text-[#F4EFE6]">
+                  {selectedItem.name}
+                </p>
+                <p className="text-[10px] text-[#A49B90]">版型贴合微调 · Fit Inspector</p>
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -702,7 +802,7 @@ export function EditorialMirror({
                 type="button"
                 title="重置位置"
                 onClick={() => onResetFit(selectedCategory)}
-                className="rounded-lg p-1.5 text-[#847D74] hover:bg-black/5 hover:text-[#181614]"
+                className="rounded-lg p-1.5 text-[#A49B90] hover:bg-white/10 hover:text-white"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
@@ -713,7 +813,7 @@ export function EditorialMirror({
                   onRemoveSlot(selectedCategory);
                   onSelectCategory(null);
                 }}
-                className="rounded-lg p-1.5 text-[#847D74] hover:bg-red-50 hover:text-red-600"
+                className="rounded-lg p-1.5 text-[#A49B90] hover:bg-red-500/20 hover:text-red-400"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -721,7 +821,7 @@ export function EditorialMirror({
                 type="button"
                 title="关闭"
                 onClick={() => onSelectCategory(null)}
-                className="rounded-lg p-1.5 text-[#847D74] hover:bg-black/5 hover:text-[#181614]"
+                className="rounded-lg p-1.5 text-[#A49B90] hover:bg-white/10 hover:text-white"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -730,9 +830,11 @@ export function EditorialMirror({
 
           <div className="space-y-2.5 text-xs">
             <label className="block">
-              <div className="mb-1 flex justify-between text-[11px] text-[#5C564F]">
+              <div className="mb-1 flex justify-between text-[11px] text-[#C8C0B4]">
                 <span>缩放比例</span>
-                <span className="font-mono">{Math.round(selectedFit.scale * 100)}%</span>
+                <span className="font-mono text-[#D6B485]">
+                  {Math.round(selectedFit.scale * 100)}%
+                </span>
               </div>
               <input
                 type="range"
@@ -748,9 +850,9 @@ export function EditorialMirror({
             </label>
 
             <label className="block">
-              <div className="mb-1 flex justify-between text-[11px] text-[#5C564F]">
+              <div className="mb-1 flex justify-between text-[11px] text-[#C8C0B4]">
                 <span>倾角旋转</span>
-                <span className="font-mono">{selectedFit.rotation}°</span>
+                <span className="font-mono text-[#D6B485]">{selectedFit.rotation}°</span>
               </div>
               <input
                 type="range"
@@ -767,11 +869,13 @@ export function EditorialMirror({
 
             <div className="grid grid-cols-2 gap-3 pt-1">
               <label className="block">
-                <div className="mb-1 flex items-center justify-between text-[11px] text-[#5C564F]">
+                <div className="mb-1 flex items-center justify-between text-[11px] text-[#C8C0B4]">
                   <span className="flex items-center gap-1">
                     <SunMedium className="h-3 w-3" /> 光感
                   </span>
-                  <span className="font-mono">{Math.round(selectedFit.brightness * 100)}%</span>
+                  <span className="font-mono text-[#D6B485]">
+                    {Math.round(selectedFit.brightness * 100)}%
+                  </span>
                 </div>
                 <input
                   type="range"
@@ -787,11 +891,13 @@ export function EditorialMirror({
               </label>
 
               <label className="block">
-                <div className="mb-1 flex items-center justify-between text-[11px] text-[#5C564F]">
+                <div className="mb-1 flex items-center justify-between text-[11px] text-[#C8C0B4]">
                   <span className="flex items-center gap-1">
                     <Sparkles className="h-3 w-3" /> 投影
                   </span>
-                  <span className="font-mono">{Math.round(selectedFit.shadow * 100)}%</span>
+                  <span className="font-mono text-[#D6B485]">
+                    {Math.round(selectedFit.shadow * 100)}%
+                  </span>
                 </div>
                 <input
                   type="range"

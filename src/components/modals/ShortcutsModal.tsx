@@ -7,11 +7,12 @@ interface ShortcutsModalProps {
 
 const SHORTCUTS = [
   { key: '1 – 6', desc: '快速切换衣橱 6 大品类（帽子 / 外套 / 上衣 / 下装 / 鞋履 / 配饰）' },
+  { key: 'F', desc: '开启 / 退出「大屏投影演示模式」（隐藏侧栏全屏聚焦试衣镜）' },
   { key: 'R', desc: '一键随机灵感搭配整套造型' },
   { key: 'Ctrl / ⌘ + Z', desc: '撤销上一步穿搭调整' },
   { key: 'Ctrl / ⌘ + Shift + Z', desc: '重做穿搭调整' },
   { key: 'T', desc: '一键切换「塞衣角 / 自然垂坠」叠穿层级' },
-  { key: 'Ctrl / ⌘ + V', desc: '在智能抠图弹窗中直接粘贴剪贴板图片' },
+  { key: 'Esc', desc: '退出大屏模式 / 自动路演 / 连穿走秀' },
   { key: '?', desc: '打开或关闭本快捷键说明' },
 ];
 

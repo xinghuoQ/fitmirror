@@ -10,6 +10,9 @@ import {
   HelpCircle,
   Layers,
   LayoutGrid,
+  Maximize2,
+  Minimize2,
+  Moon,
   Pause,
   PersonStanding,
   Play,
@@ -18,6 +21,7 @@ import {
   Sliders,
   Sparkles,
   Square,
+  Sun,
   Undo2,
 } from 'lucide-react';
 import { analyzeOutfitHarmony } from '@/core/colorHarmony';
@@ -58,6 +62,7 @@ import {
   type GarmentCategory,
   type GarmentItem,
   type MirrorMode,
+  type ModelPreset,
   type ModelPresetId,
   type OutfitState,
   type SavedLook,
@@ -73,6 +78,7 @@ import { FlatLayBoard } from '@/components/mirror/FlatLayBoard';
 import { StylingPanel } from '@/components/inspector/StylingPanel';
 import { GarmentUploadModal } from '@/components/studio/GarmentUploadModal';
 import { BatchUploadModal } from '@/components/studio/BatchUploadModal';
+import { CustomModelModal } from '@/components/studio/CustomModelModal';
 import { OutfitMatrixModal } from '@/components/modals/OutfitMatrixModal';
 import { PosterModal } from '@/components/modals/PosterModal';
 import { ExecutiveModal } from '@/components/modals/ExecutiveModal';
@@ -82,6 +88,7 @@ import type { PosterPayload } from '@/core/posterExporter';
 const storage = createWardrobeStorage();
 
 type MobileSheet = 'none' | 'wardrobe' | 'inspector';
+type StudioThemeMode = 'obsidian' | 'ivory';
 
 const INITIAL_TELEMETRY: TryOnTelemetry = {
   tryOnEvents: 1,
@@ -119,10 +126,32 @@ export default function App() {
   const defaultLook = CURATED_LOOKS[0]!;
   const secondLook = CURATED_LOOKS[1]!;
 
+  const [studioTheme, setStudioTheme] = useState<StudioThemeMode>(() => {
+    const q = new URLSearchParams(window.location.search).get('theme');
+    if (q === 'ivory') return 'ivory';
+    if (q === 'obsidian') return 'obsidian';
+    return 'obsidian';
+  });
+  const [focusMode, setFocusMode] = useState<boolean>(() => {
+    return new URLSearchParams(window.location.search).get('cinema') === '1';
+  });
+
   const [customItems, setCustomItems] = useState<GarmentItem[]>([]);
+  const [customModels, setCustomModels] = useState<ModelPreset[]>([]);
   const [savedLooks, setSavedLooks] = useState<SavedLook[]>([]);
   const [favorites, setFavorites] = useState<Set<string>>(
     () => new Set(['outer-trench-khaki', 'top-stripe-mariniere'])
+  );
+  const [rackIds, setRackIds] = useState<Set<string>>(
+    () =>
+      new Set([
+        'outer-trench-khaki',
+        'outer-blazer-black',
+        'top-stripe-mariniere',
+        'top-hoodie-oat',
+        'bottom-jeans-vintage',
+        'shoes-loafer-brown',
+      ])
   );
   const [activeCategory, setActiveCategory] = useState<GarmentCategory>('outerwear');
   const [mirrorMode, setMirrorMode] = useState<MirrorMode>(() => {
@@ -157,6 +186,7 @@ export default function App() {
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [batchUploadOpen, setBatchUploadOpen] = useState(false);
+  const [customModelOpen, setCustomModelOpen] = useState(false);
   const [matrixOpen, setMatrixOpen] = useState(false);
   const [uploadCategory, setUploadCategory] = useState<GarmentCategory>('top');
   const [posterPayload, setPosterPayload] = useState<PosterPayload | null>(null);
@@ -175,6 +205,11 @@ export default function App() {
   const runwayRef = useRef<Runway3DHandle | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
+  // Apply root theme attribute smoothly
+  useEffect(() => {
+    document.documentElement.dataset.theme = studioTheme;
+  }, [studioTheme]);
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -183,22 +218,36 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
+    const urlTheme = new URLSearchParams(window.location.search).get('theme');
     Promise.all([
       storage.loadCustomItems(),
       storage.loadSavedLooks(),
       storage.loadMeta<string[]>('favorites'),
+      storage.loadMeta<string[]>('rackIds'),
+      storage.loadMeta<ModelPreset[]>('customModels'),
       storage.loadMeta<BodyProfile>('bodyProfile'),
-    ]).then(([items, looks, favs, profile]) => {
+      storage.loadMeta<StudioThemeMode>('studioTheme'),
+    ]).then(([items, looks, favs, rack, models, profile, savedTheme]) => {
       if (!mounted) return;
       if (items.length > 0) setCustomItems(items);
       if (looks.length > 0) setSavedLooks(looks);
       if (favs && favs.length > 0) setFavorites(new Set(favs));
+      if (rack) setRackIds(new Set(rack));
+      if (models && models.length > 0) setCustomModels(models);
       if (profile) setBodyProfile(profile);
+      if (!urlTheme && (savedTheme === 'ivory' || savedTheme === 'obsidian')) {
+        setStudioTheme(savedTheme);
+      }
     });
     return () => {
       mounted = false;
     };
   }, []);
+
+  const allModels = useMemo(
+    () => [...customModels, ...MODEL_PRESETS],
+    [customModels]
+  );
 
   const allGarments = useMemo(
     () => [...customItems, ...STARTER_GARMENTS],
@@ -255,8 +304,8 @@ export default function App() {
   }, [activeGarmentList, bodyProfile]);
 
   const currentModel = useMemo(
-    () => MODEL_PRESETS.find((m) => m.id === modelId) ?? MODEL_PRESETS[0]!,
-    [modelId]
+    () => allModels.find((m) => m.id === modelId) ?? MODEL_PRESETS[0]!,
+    [allModels, modelId]
   );
 
   const currentScene = useMemo(
@@ -266,6 +315,14 @@ export default function App() {
 
   const commitOutfit = useCallback((next: OutfitState) => {
     setHistory((prev) => pushHistory(prev, next));
+  }, []);
+
+  const handleToggleTheme = useCallback(() => {
+    setStudioTheme((prev) => {
+      const next: StudioThemeMode = prev === 'obsidian' ? 'ivory' : 'obsidian';
+      void storage.saveMeta('studioTheme', next);
+      return next;
+    });
   }, []);
 
   const handleToggleWear = useCallback(
@@ -342,6 +399,53 @@ export default function App() {
     });
   }, []);
 
+  const handleToggleRack = useCallback(
+    (id: string) => {
+      setRackIds((prev) => {
+        const next = new Set(prev);
+        const adding = !next.has(id);
+        if (adding) next.add(id);
+        else next.delete(id);
+        void storage.saveMeta('rackIds', [...next]);
+        showToast(adding ? '已挂入「今日试衣架」' : '已移出试衣架');
+        return next;
+      });
+    },
+    [showToast]
+  );
+
+  const handleClearRack = useCallback(() => {
+    setRackIds(new Set());
+    void storage.saveMeta('rackIds', []);
+    showToast('已清空今日试衣架');
+  }, [showToast]);
+
+  const handleShuffleFromRack = useCallback(() => {
+    const rackItems = allGarments.filter((g) => rackIds.has(g.id));
+    if (rackItems.length < 2) {
+      showToast('请在试衣架内至少挂入 2 件不同品类单品');
+      return;
+    }
+    const next = generateStyledOutfit(rackItems, 'random');
+    commitOutfit(next);
+    showToast('已从试衣架中生成专属混搭造型');
+  }, [allGarments, rackIds, commitOutfit, showToast]);
+
+  const handleAddCustomModel = useCallback(
+    (model: ModelPreset) => {
+      setCustomModels((prev) => {
+        const next = [model, ...prev];
+        void storage.saveMeta('customModels', next);
+        return next;
+      });
+      setModelId(model.id);
+      setCustomModelOpen(false);
+      setMirrorMode('editorial');
+      showToast(`已启用专属模特「${model.name}」`);
+    },
+    [showToast]
+  );
+
   const handleAddCustomItem = useCallback(
     (item: GarmentItem) => {
       setCustomItems((prev) => [item, ...prev]);
@@ -365,6 +469,13 @@ export default function App() {
       for (const item of items) {
         void storage.saveCustomItem(item);
       }
+      // Automatically add newly batch-uploaded items onto today's Fitting Rack!
+      setRackIds((prev) => {
+        const next = new Set(prev);
+        for (const item of items) next.add(item.id);
+        void storage.saveMeta('rackIds', [...next]);
+        return next;
+      });
       setBatchUploadOpen(false);
       setTelemetry((prev) => ({
         ...prev,
@@ -373,7 +484,7 @@ export default function App() {
       if (items[0]) {
         setActiveCategory(items[0].category);
       }
-      showToast(`成功批量抠图入库 ${items.length} 件单品！`);
+      showToast(`成功批量抠图入库 ${items.length} 件单品，并已挂入试衣架！`);
       if (openMatrixAfter) {
         setMatrixOpen(true);
       }
@@ -400,8 +511,9 @@ export default function App() {
         outfit: targetOutfit,
         modelId,
         sceneId,
-        photorealisticUrl:
-          !customOutfit ? matchedPhotorealisticLook?.photorealisticUrl : undefined,
+        photorealisticUrl: !customOutfit
+          ? matchedPhotorealisticLook?.photorealisticUrl
+          : undefined,
         createdAt: Date.now(),
       };
       setSavedLooks((prev) => [newLook, ...prev]);
@@ -548,7 +660,7 @@ export default function App() {
 
     const steps: Array<{ caption: string; run: () => void }> = [
       {
-        caption: '① AI 实景动态试衣镜 · 左右手拖 360° 丝滑旋转 + 真实模特动作',
+        caption: '① AI 360° 动态试衣镜 · 6/6 全系列支持左右拖拽丝滑环视 + 真实走秀动作',
         run: () => {
           const look = CURATED_LOOKS[0]!;
           setMirrorMode('editorial');
@@ -558,9 +670,9 @@ export default function App() {
         },
       },
       {
-        caption: '② 同模特无缝换装 · 都市极简廓形西装与学院百褶裙',
+        caption: '② 同模特无缝换装 · 男装经典风衣 360° 实拍环视演播',
         run: () => {
-          const look = CURATED_LOOKS[1]!;
+          const look = CURATED_LOOKS[5]!;
           setMirrorMode('editorial');
           setModelId(look.modelId);
           setSceneId(look.sceneId);
@@ -568,13 +680,13 @@ export default function App() {
         },
       },
       {
-        caption: '③ 3D 真人骨骼秀场 · 支持自有衣物 3D 穿戴、T台漫步与激光量体标注',
+        caption: '③ 3D 真人骨骼着装秀场 · 实时联动衣橱穿搭、T台漫步、激光量体与 5s 视频录制',
         run: () => {
           setMirrorMode('fit3d');
         },
       },
       {
-        caption: '④ AB 实拍分屏对比镜 · 同模特两套造型滑帘直观决策',
+        caption: '④ AB 实拍分屏对比镜 · 同模特两套造型中轴滑帘直观决策',
         run: () => {
           const lookA = CURATED_LOOKS[1]!;
           const lookB = CURATED_LOOKS[0]!;
@@ -590,7 +702,7 @@ export default function App() {
         },
       },
       {
-        caption: '⑤ OOTD 平铺展板 · 色彩诊断、面料档案与智能尺码推荐清单',
+        caption: '⑤ OOTD 平铺展板 · 自动色卡诊断、面料档案与三维尺码匹配清单',
         run: () => {
           setMirrorMode('flatlay');
         },
@@ -640,9 +752,12 @@ export default function App() {
         handleGenerateStyle('random');
       } else if (e.key.toLowerCase() === 't') {
         handleToggleTuckTop();
+      } else if (e.key.toLowerCase() === 'f') {
+        setFocusMode((v) => !v);
       } else if (e.key === '?') {
         setShortcutsOpen((v) => !v);
       } else if (e.key === 'Escape') {
+        setFocusMode(false);
         setPitchActive(false);
         setCarouselPlaying(false);
         setCarouselQueue([]);
@@ -655,7 +770,7 @@ export default function App() {
   }, [handleGenerateStyle, handleToggleTuckTop]);
 
   const modeTabs: { id: MirrorMode; label: string; icon: typeof Sparkles }[] = [
-    { id: 'editorial', label: 'AI 动态试衣镜', icon: Sparkles },
+    { id: 'editorial', label: 'AI 360° 试衣镜', icon: Sparkles },
     { id: 'fit3d', label: '3D 骨骼秀场', icon: PersonStanding },
     { id: 'compare', label: 'AB 对比镜', icon: ArrowLeftRight },
     { id: 'flatlay', label: 'OOTD 展板', icon: LayoutGrid },
@@ -665,166 +780,244 @@ export default function App() {
     carouselQueue.length > 0 ? carouselQueue[carouselIdx] ?? null : null;
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[#F7F4EF] text-[#181614]">
-      {/* Luxury Atelier Top Header */}
-      <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#E6E0D6] bg-white/95 px-4 backdrop-blur-md">
-        {/* Brand Identity */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#181614] text-[#D6B485] shadow-xs">
-            <span className="font-serif text-base font-bold">FM</span>
+    <div className="studio-shell flex h-full w-full flex-col overflow-hidden">
+      {/* Architectural 52px Luxury Atelier Header OR Slim 42px Fullscreen Cinema Ribbon */}
+      {focusMode ? (
+        <header className="studio-header z-30 flex h-11 shrink-0 items-center justify-between gap-2 border-b px-4">
+          <div className="flex items-center gap-2">
+            <span className="font-serif text-sm font-bold tracking-[0.18em] text-[#D6B485]">
+              FITMIRROR ATELIER
+            </span>
+            <span className="studio-text-muted hidden text-[10px] tracking-widest uppercase sm:inline">
+              · CINEMA PROJECTION MODE
+            </span>
           </div>
-          <div className="leading-tight">
-            <div className="flex items-center gap-1.5">
-              <h1 className="font-serif text-base font-bold tracking-tight text-[#181614]">
+
+          <div className="studio-soft studio-border flex items-center gap-0.5 rounded-full border p-0.5">
+            {modeTabs.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleSwitchMode(id)}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                  mirrorMode === id
+                    ? 'bg-[#D6B485] text-[#121110]'
+                    : 'studio-text-muted hover:opacity-100'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              title={studioTheme === 'obsidian' ? '切换至高定象牙主题' : '切换至暗夜画廊主题'}
+              className="studio-card studio-text rounded-full border p-1.5 transition hover:border-[#D6B485]"
+            >
+              {studioTheme === 'obsidian' ? (
+                <Sun className="h-3.5 w-3.5 text-[#D6B485]" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setFocusMode(false)}
+              className="flex items-center gap-1.5 rounded-full bg-[#C4654A] px-3 py-1 text-[11px] font-semibold text-white transition hover:opacity-90"
+            >
+              <Minimize2 className="h-3 w-3" />
+              退出大屏 (Esc)
+            </button>
+          </div>
+        </header>
+      ) : (
+        <header className="studio-header z-30 flex h-[52px] shrink-0 items-center justify-between gap-2 border-b px-4">
+          {/* Brand Identity */}
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#D6B485]/40 bg-[#121110] text-[#D6B485] shadow-xs">
+              <span className="font-serif text-sm font-bold tracking-wider">FM</span>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <h1 className="studio-text font-serif text-lg font-semibold tracking-wide">
                 FitMirror Atelier
               </h1>
-              <span className="hidden rounded-full bg-[#181614] px-2 py-0.5 text-[9px] font-semibold tracking-wider text-[#D6B485] sm:inline-block">
-                STUDIO V5
+              <span className="hidden rounded-full border border-[#D6B485]/35 bg-[#D6B485]/12 px-2 py-0.5 text-[9px] font-semibold tracking-[0.16em] text-[#D6B485] uppercase sm:inline-block">
+                Flagship V6
               </span>
             </div>
-            <p className="hidden text-[10px] text-[#847D74] xl:block">
-              360° 动态实景试穿 · 3D 骨骼动作秀场 · 批量导衣与智能组套矩阵
-            </p>
           </div>
-        </div>
 
-        {/* Center 4-Mode Mirror Switcher (Clean & Focused) */}
-        <nav
-          aria-label="试衣镜视图切换"
-          className="flex items-center gap-0.5 rounded-full border border-[#E6E0D6] bg-[#F5F1EA] p-1"
-        >
-          {modeTabs.map(({ id, label, icon: Icon }) => (
+          {/* Center 4-Mode Mirror Switcher */}
+          <nav
+            aria-label="试衣镜视图切换"
+            className="studio-soft studio-border flex items-center gap-0.5 rounded-full border p-0.5"
+          >
+            {modeTabs.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleSwitchMode(id)}
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  mirrorMode === id
+                    ? 'studio-btn-primary shadow-xs'
+                    : 'studio-text-muted hover:opacity-100'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{label}</span>
+              </button>
+            ))}
+          </nav>
+
+          {/* Right Action Controls (Refined & Uncluttered) */}
+          <div className="flex items-center gap-1.5">
+            <div className="studio-soft studio-border hidden items-center gap-0.5 rounded-full border p-0.5 2xl:flex">
+              <button
+                type="button"
+                title="撤销 (Ctrl+Z)"
+                disabled={history.past.length === 0}
+                onClick={() => setHistory((prev) => undoHistory(prev))}
+                className="studio-text-muted rounded-full p-1.5 hover:opacity-100 disabled:opacity-25"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                title="重做 (Ctrl+Shift+Z)"
+                disabled={history.future.length === 0}
+                onClick={() => setHistory((prev) => redoHistory(prev))}
+                className="studio-text-muted rounded-full p-1.5 hover:opacity-100 disabled:opacity-25"
+              >
+                <Redo2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                title="清空当前穿搭"
+                onClick={() => {
+                  commitOutfit(clearOutfit());
+                  showToast('已恢复默认素模状态');
+                }}
+                className="studio-text-muted rounded-full p-1.5 hover:text-red-500"
+              >
+                <Eraser className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
             <button
-              key={id}
               type="button"
-              onClick={() => handleSwitchMode(id)}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                mirrorMode === id
-                  ? 'bg-[#181614] text-[#F7F4EF] shadow-xs'
-                  : 'text-[#6E675E] hover:text-[#181614]'
+              onClick={() => setMatrixOpen(true)}
+              className="studio-card studio-text hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition hover:border-[#D6B485] md:flex"
+            >
+              <Layers className="h-3.5 w-3.5 text-[#C4654A]" />
+              批量组套
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setExecutiveOpen(true)}
+              className="flex items-center gap-1.5 rounded-full border border-[#D6B485]/40 bg-[#D6B485]/12 px-3 py-1.5 text-xs font-semibold text-[#D6B485] transition hover:bg-[#D6B485] hover:text-[#121110]"
+            >
+              <BarChart3 className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">商业演示舱</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPitchActive((v) => !v)}
+              className={`hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition sm:flex ${
+                pitchActive
+                  ? 'bg-[#C4654A] text-white'
+                  : 'studio-card studio-text border hover:border-[#D6B485]'
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{label}</span>
+              {pitchActive ? (
+                <>
+                  <Square className="h-3 w-3 fill-current" />
+                  停止路演
+                </>
+              ) : (
+                <>
+                  <Play className="h-3 w-3 fill-current text-[#C4654A]" />
+                  一键路演
+                </>
+              )}
             </button>
-          ))}
-        </nav>
 
-        {/* Right Action Controls */}
-        <div className="flex items-center gap-1.5">
-          <div className="hidden items-center gap-0.5 rounded-full border border-[#E6E0D6] bg-[#FAF8F4] p-0.5 2xl:flex">
             <button
               type="button"
-              title="撤销 (Ctrl+Z)"
-              disabled={history.past.length === 0}
-              onClick={() => setHistory((prev) => undoHistory(prev))}
-              className="rounded-full p-1.5 text-[#5C564F] hover:bg-white hover:text-[#181614] disabled:opacity-30"
+              onClick={handleOpenPoster}
+              className="studio-btn-primary flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition"
             >
-              <Undo2 className="h-3.5 w-3.5" />
+              <Camera className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">导出海报</span>
             </button>
+
+            {/* Fullscreen Smart-Mirror / 4K Bidding Projection Toggle */}
             <button
               type="button"
-              title="重做 (Ctrl+Shift+Z)"
-              disabled={history.future.length === 0}
-              onClick={() => setHistory((prev) => redoHistory(prev))}
-              className="rounded-full p-1.5 text-[#5C564F] hover:bg-white hover:text-[#181614] disabled:opacity-30"
+              title="大屏投影演示模式 (快捷键 F)"
+              onClick={() => setFocusMode(true)}
+              className="studio-card studio-text hidden items-center gap-1 rounded-full border p-1.5 transition hover:border-[#D6B485] md:inline-flex"
             >
-              <Redo2 className="h-3.5 w-3.5" />
+              <Maximize2 className="h-3.5 w-3.5" />
             </button>
+
+            {/* Obsidian / Ivory Luxury Studio Theme Toggle */}
             <button
               type="button"
-              title="清空当前穿搭"
-              onClick={() => {
-                commitOutfit(clearOutfit());
-                showToast('已恢复默认素模状态');
-              }}
-              className="rounded-full p-1.5 text-[#5C564F] hover:bg-white hover:text-red-600"
+              title={studioTheme === 'obsidian' ? '切换至高定象牙主题' : '切换至暗夜画廊主题'}
+              onClick={handleToggleTheme}
+              className="studio-card studio-text rounded-full border p-1.5 transition hover:border-[#D6B485]"
             >
-              <Eraser className="h-3.5 w-3.5" />
+              {studioTheme === 'obsidian' ? (
+                <Sun className="h-3.5 w-3.5 text-[#D6B485]" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              title="键盘快捷键 (?)"
+              onClick={() => setShortcutsOpen(true)}
+              className="studio-text-muted hidden rounded-full p-1.5 hover:opacity-100 xl:inline-flex"
+            >
+              <HelpCircle className="h-4 w-4" />
             </button>
           </div>
+        </header>
+      )}
 
-          <button
-            type="button"
-            onClick={() => setMatrixOpen(true)}
-            className="hidden items-center gap-1.5 rounded-full border border-[#E6E0D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#181614] transition hover:border-[#C4654A] hover:text-[#C4654A] md:flex"
-          >
-            <Layers className="h-3.5 w-3.5 text-[#C4654A]" />
-            批量组套
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setExecutiveOpen(true)}
-            className="flex items-center gap-1.5 rounded-full border border-[#D8C5A8] bg-[#FAF4EA] px-3 py-1.5 text-xs font-semibold text-[#8A6434] transition hover:border-[#181614] hover:bg-[#181614] hover:text-[#D6B485]"
-          >
-            <BarChart3 className="h-3.5 w-3.5" />
-            <span className="hidden lg:inline">商业演示舱</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPitchActive((v) => !v)}
-            className={`hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition sm:flex ${
-              pitchActive
-                ? 'bg-[#C4654A] text-white'
-                : 'border border-[#E6E0D6] bg-white text-[#181614] hover:bg-[#F3EFE8]'
-            }`}
-          >
-            {pitchActive ? (
-              <>
-                <Square className="h-3 w-3 fill-current" />
-                停止演播
-              </>
-            ) : (
-              <>
-                <Play className="h-3 w-3 fill-current text-[#C4654A]" />
-                一键路演
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenPoster}
-            className="flex items-center gap-1.5 rounded-full bg-[#181614] px-3.5 py-1.5 text-xs font-semibold text-[#F7F4EF] transition hover:bg-[#C4654A]"
-          >
-            <Camera className="h-3.5 w-3.5" />
-            <span className="hidden xl:inline">导出海报</span>
-          </button>
-
-          <button
-            type="button"
-            title="键盘快捷键 (?)"
-            onClick={() => setShortcutsOpen(true)}
-            className="hidden rounded-full p-1.5 text-[#847D74] hover:bg-[#F3EFE8] hover:text-[#181614] lg:inline-flex"
-          >
-            <HelpCircle className="h-4 w-4" />
-          </button>
-        </div>
-      </header>
-
-      {/* Main 3-Column Studio Workbench */}
+      {/* Main Studio Workbench */}
       <main className="relative flex min-h-0 flex-1 overflow-hidden">
-        {/* Left Wardrobe Panel */}
-        <div className="hidden h-full w-72 shrink-0 lg:block xl:w-80">
-          <WardrobeSidebar
-            items={allGarments}
-            activeCategory={activeCategory}
-            outfitSlots={outfit.slots}
-            favorites={favorites}
-            onSelectCategory={setActiveCategory}
-            onToggleWear={handleToggleWear}
-            onToggleFavorite={handleToggleFavorite}
-            onDeleteCustomItem={handleDeleteCustomItem}
-            onOpenUpload={(cat) => {
-              setUploadCategory(cat);
-              setUploadOpen(true);
-            }}
-            onOpenBatchUpload={() => setBatchUploadOpen(true)}
-            onOpenMatrix={() => setMatrixOpen(true)}
-          />
-        </div>
+        {/* Left Wardrobe & Fitting Rack Panel */}
+        {!focusMode && (
+          <div className="hidden h-full w-72 shrink-0 lg:block xl:w-80">
+            <WardrobeSidebar
+              items={allGarments}
+              activeCategory={activeCategory}
+              outfitSlots={outfit.slots}
+              favorites={favorites}
+              rackIds={rackIds}
+              onSelectCategory={setActiveCategory}
+              onToggleWear={handleToggleWear}
+              onToggleFavorite={handleToggleFavorite}
+              onToggleRack={handleToggleRack}
+              onClearRack={handleClearRack}
+              onShuffleFromRack={handleShuffleFromRack}
+              onDeleteCustomItem={handleDeleteCustomItem}
+              onOpenUpload={(cat) => {
+                setUploadCategory(cat);
+                setUploadOpen(true);
+              }}
+              onOpenBatchUpload={() => setBatchUploadOpen(true)}
+              onOpenMatrix={() => setMatrixOpen(true)}
+            />
+          </div>
+        )}
 
         {/* Center Flagship Fitting Mirror Stage */}
         <section className="relative h-full min-w-0 flex-1 overflow-hidden">
@@ -835,6 +1028,8 @@ export default function App() {
               outfit={outfit}
               wornItems={wornItems}
               morphs={morphs}
+              palette={harmony.palette}
+              studioTheme={studioTheme}
               matchedPhotorealisticLook={matchedPhotorealisticLook}
               curatedLooks={CURATED_LOOKS}
               selectedCategory={selectedFitCat}
@@ -844,10 +1039,11 @@ export default function App() {
               onRemoveSlot={handleRemoveSlot}
               onToggleTuckTop={handleToggleTuckTop}
               onApplyLook={handleApplyLook}
-              models={MODEL_PRESETS}
+              models={allModels}
               scenes={SCENE_PRESETS}
               onChangeModel={setModelId}
               onChangeScene={setSceneId}
+              onOpenCustomModelUpload={() => setCustomModelOpen(true)}
             />
           )}
 
@@ -861,6 +1057,7 @@ export default function App() {
               onChangeLighting={(lighting) =>
                 setAvatar3D((prev) => ({ ...prev, lighting }))
               }
+              onNotify={showToast}
             />
           )}
 
@@ -868,6 +1065,7 @@ export default function App() {
             <CompareMirror
               model={currentModel}
               scene={currentScene}
+              studioTheme={studioTheme}
               outfitA={compareBaseline.outfit}
               outfitB={outfit}
               photoUrlA={compareBaseline.photoUrl}
@@ -910,7 +1108,7 @@ export default function App() {
 
           {/* Auto-Closet Runway Carousel Floating Bar */}
           {activeCarouselItem && (
-            <div className="absolute top-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-[#D6B485]/45 bg-[#181614]/92 px-3.5 py-2 text-xs text-[#F7F4EF] shadow-2xl backdrop-blur-md">
+            <div className="absolute top-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-[#D6B485]/45 bg-[#121110]/92 px-3.5 py-2 text-xs text-[#F4EFE6] shadow-2xl backdrop-blur-md">
               <button
                 type="button"
                 onClick={() => {
@@ -950,9 +1148,9 @@ export default function App() {
                     activeCarouselItem.outfit
                   )
                 }
-                className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] hover:bg-[#D6B485] hover:text-[#181614]"
+                className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] hover:bg-[#D6B485] hover:text-[#121110]"
               >
-                <BookmarkPlus className="inline h-3 w-3 mr-0.5" />
+                <BookmarkPlus className="mr-0.5 inline h-3 w-3" />
                 收藏
               </button>
               <button
@@ -981,7 +1179,7 @@ export default function App() {
 
           {/* Automated Pitch Tour Floating Caption */}
           {pitchActive && pitchCaption && (
-            <div className="absolute top-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[#D6B485]/40 bg-[#181614]/92 px-5 py-2.5 text-xs font-medium text-[#F7F4EF] shadow-2xl backdrop-blur-md">
+            <div className="absolute top-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[#D6B485]/45 bg-[#121110]/92 px-5 py-2.5 text-xs font-medium text-[#F4EFE6] shadow-2xl backdrop-blur-md">
               <span className="h-2 w-2 animate-pulse rounded-full bg-[#C4654A]" />
               <span>{pitchCaption}</span>
               <button
@@ -996,83 +1194,87 @@ export default function App() {
 
           {/* Toast Notification */}
           {toast && (
-            <div className="pointer-events-none absolute bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#181614]/92 px-4 py-2 text-xs font-medium text-[#F7F4EF] shadow-xl">
+            <div className="pointer-events-none absolute bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#D6B485]/30 bg-[#121110]/92 px-4 py-2 text-xs font-medium text-[#F4EFE6] shadow-2xl backdrop-blur-md">
               {toast}
             </div>
           )}
         </section>
 
         {/* Right Styling, Sizing & Lookbook Panel */}
-        <div className="hidden h-full w-72 shrink-0 lg:block xl:w-80">
-          <StylingPanel
-            harmony={harmony}
-            wornItems={wornItems}
-            bodyProfile={bodyProfile}
-            savedLooks={savedLooks}
-            curatedLooks={CURATED_LOOKS}
-            onChangeBodyProfile={handleChangeBodyProfile}
-            onGenerateStyle={handleGenerateStyle}
-            onSaveCurrentLook={(name, occ) => handleSaveLook(name, occ)}
-            onApplyLook={handleApplyLook}
-            onDeleteLook={handleDeleteLook}
-            onExportBackup={handleExportBackup}
-            onImportBackup={handleImportBackup}
-            onOpenPoster={handleOpenPoster}
-            onOpenMatrix={() => setMatrixOpen(true)}
-          />
-        </div>
+        {!focusMode && (
+          <div className="hidden h-full w-72 shrink-0 lg:block xl:w-80">
+            <StylingPanel
+              harmony={harmony}
+              wornItems={wornItems}
+              bodyProfile={bodyProfile}
+              savedLooks={savedLooks}
+              curatedLooks={CURATED_LOOKS}
+              onChangeBodyProfile={handleChangeBodyProfile}
+              onGenerateStyle={handleGenerateStyle}
+              onSaveCurrentLook={(name, occ) => handleSaveLook(name, occ)}
+              onApplyLook={handleApplyLook}
+              onDeleteLook={handleDeleteLook}
+              onExportBackup={handleExportBackup}
+              onImportBackup={handleImportBackup}
+              onOpenPoster={handleOpenPoster}
+              onOpenMatrix={() => setMatrixOpen(true)}
+            />
+          </div>
+        )}
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <div className="z-30 flex shrink-0 items-center justify-around border-t border-[#E6E0D6] bg-white px-3 py-2 lg:hidden">
-        <button
-          type="button"
-          onClick={() =>
-            setMobileSheet((prev) => (prev === 'wardrobe' ? 'none' : 'wardrobe'))
-          }
-          className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold ${
-            mobileSheet === 'wardrobe'
-              ? 'bg-[#181614] text-[#F7F4EF]'
-              : 'bg-[#F3EFE8] text-[#181614]'
-          }`}
-        >
-          <Shirt className="h-3.5 w-3.5" />
-          衣橱 ({allGarments.length})
-        </button>
+      {!focusMode && (
+        <div className="studio-panel studio-border z-30 flex shrink-0 items-center justify-around border-t px-3 py-2 lg:hidden">
+          <button
+            type="button"
+            onClick={() =>
+              setMobileSheet((prev) => (prev === 'wardrobe' ? 'none' : 'wardrobe'))
+            }
+            className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold ${
+              mobileSheet === 'wardrobe'
+                ? 'studio-btn-primary'
+                : 'studio-soft studio-text'
+            }`}
+          >
+            <Shirt className="h-3.5 w-3.5" />
+            衣橱 ({allGarments.length})
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setMatrixOpen(true)}
-          className="flex items-center gap-1.5 rounded-full bg-[#C4654A] px-4 py-2 text-xs font-semibold text-white"
-        >
-          <Layers className="h-3.5 w-3.5" />
-          批量组套
-        </button>
+          <button
+            type="button"
+            onClick={() => setMatrixOpen(true)}
+            className="flex items-center gap-1.5 rounded-full bg-[#C4654A] px-4 py-2 text-xs font-semibold text-white"
+          >
+            <Layers className="h-3.5 w-3.5" />
+            批量组套
+          </button>
 
-        <button
-          type="button"
-          onClick={() =>
-            setMobileSheet((prev) => (prev === 'inspector' ? 'none' : 'inspector'))
-          }
-          className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold ${
-            mobileSheet === 'inspector'
-              ? 'bg-[#181614] text-[#F7F4EF]'
-              : 'bg-[#F3EFE8] text-[#181614]'
-          }`}
-        >
-          <Sliders className="h-3.5 w-3.5" />
-          诊断 & 尺码
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() =>
+              setMobileSheet((prev) => (prev === 'inspector' ? 'none' : 'inspector'))
+            }
+            className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold ${
+              mobileSheet === 'inspector'
+                ? 'studio-btn-primary'
+                : 'studio-soft studio-text'
+            }`}
+          >
+            <Sliders className="h-3.5 w-3.5" />
+            诊断 & 尺码
+          </button>
+        </div>
+      )}
 
       {/* Mobile Overlay Sheet */}
       {mobileSheet !== 'none' && (
         <div
-          className="fixed inset-0 z-40 flex flex-col justify-end bg-black/45 lg:hidden"
+          className="fixed inset-0 z-40 flex flex-col justify-end bg-black/55 lg:hidden"
           onClick={() => setMobileSheet('none')}
         >
           <div
-            className="h-[72vh] w-full overflow-hidden rounded-t-3xl bg-[#FAF8F4] shadow-2xl"
+            className="studio-panel h-[72vh] w-full overflow-hidden rounded-t-3xl shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {mobileSheet === 'wardrobe' ? (
@@ -1081,9 +1283,13 @@ export default function App() {
                 activeCategory={activeCategory}
                 outfitSlots={outfit.slots}
                 favorites={favorites}
+                rackIds={rackIds}
                 onSelectCategory={setActiveCategory}
                 onToggleWear={handleToggleWear}
                 onToggleFavorite={handleToggleFavorite}
+                onToggleRack={handleToggleRack}
+                onClearRack={handleClearRack}
+                onShuffleFromRack={handleShuffleFromRack}
                 onDeleteCustomItem={handleDeleteCustomItem}
                 onOpenUpload={(cat) => {
                   setMobileSheet('none');
@@ -1142,6 +1348,12 @@ export default function App() {
         open={batchUploadOpen}
         onClose={() => setBatchUploadOpen(false)}
         onImportBatch={handleImportBatch}
+      />
+
+      <CustomModelModal
+        open={customModelOpen}
+        onClose={() => setCustomModelOpen(false)}
+        onConfirm={handleAddCustomModel}
       />
 
       <OutfitMatrixModal

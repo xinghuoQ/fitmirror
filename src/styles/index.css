@@ -1,15 +1,60 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Playfair Display", "Noto Serif SC", "Songti SC", Georgia, serif;
+  --font-serif: "Cormorant Garamond", "Noto Serif SC", "Songti SC", Georgia, serif;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --color-alabaster: #F7F4EF;
+  --color-alabaster: #F6F2EB;
   --color-linen: #EFEAE1;
-  --color-obsidian: #181614;
-  --color-charcoal: #2D2926;
+  --color-obsidian: #121110;
+  --color-charcoal: #24211E;
   --color-stone: #847D74;
-  --color-champagne: #B08A5A;
+  --color-champagne: #C5A06C;
   --color-terracotta: #C4654A;
+}
+
+/* Dual Luxury Studio Themes: Maison Ivory (default) & Obsidian Atelier */
+:root {
+  --studio-bg: #F5F1EA;
+  --studio-header: rgba(252, 250, 246, 0.92);
+  --studio-panel: #FAF7F2;
+  --studio-card: #FFFFFF;
+  --studio-card-soft: #F2EDE4;
+  --studio-stage: linear-gradient(180deg, #EFEBE3 0%, #E3DCD0 100%);
+  --studio-border: rgba(24, 22, 20, 0.09);
+  --studio-border-strong: rgba(24, 22, 20, 0.16);
+  --studio-text: #161412;
+  --studio-text-secondary: #534D45;
+  --studio-text-muted: #888076;
+  --studio-gold: #B08A5A;
+  --studio-gold-soft: rgba(176, 138, 90, 0.14);
+  --studio-accent: #C4654A;
+  --studio-invert-bg: #161412;
+  --studio-invert-text: #F7F4EF;
+  --studio-glass: rgba(255, 255, 255, 0.84);
+  --studio-glass-border: rgba(24, 22, 20, 0.08);
+  --studio-scroll: rgba(24, 22, 20, 0.15);
+}
+
+[data-theme="obsidian"] {
+  --studio-bg: #0D0C0B;
+  --studio-header: rgba(18, 17, 15, 0.92);
+  --studio-panel: #141311;
+  --studio-card: #1C1A17;
+  --studio-card-soft: #25221E;
+  --studio-stage: radial-gradient(ellipse at 50% 35%, #23201B 0%, #100F0E 78%);
+  --studio-border: rgba(255, 248, 236, 0.09);
+  --studio-border-strong: rgba(214, 180, 133, 0.28);
+  --studio-text: #F4EFE6;
+  --studio-text-secondary: #C8C0B4;
+  --studio-text-muted: #8B8378;
+  --studio-gold: #D6B485;
+  --studio-gold-soft: rgba(214, 180, 133, 0.16);
+  --studio-accent: #D67154;
+  --studio-invert-bg: #F4EFE6;
+  --studio-invert-text: #121110;
+  --studio-glass: rgba(24, 22, 20, 0.78);
+  --studio-glass-border: rgba(255, 248, 236, 0.12);
+  --studio-scroll: rgba(244, 239, 230, 0.16);
 }
 
 @layer base {
@@ -19,10 +64,77 @@
     height: 100%;
     overflow: hidden;
     font-family: var(--font-sans);
-    background-color: var(--color-alabaster);
-    color: var(--color-obsidian);
+    background-color: var(--studio-bg);
+    color: var(--studio-text);
     -webkit-tap-highlight-color: transparent;
+    transition: background-color 240ms ease, color 240ms ease;
   }
+}
+
+/* Semantic luxury surface primitives */
+.studio-shell {
+  background-color: var(--studio-bg);
+  color: var(--studio-text);
+}
+
+.studio-header {
+  background-color: var(--studio-header);
+  border-color: var(--studio-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.studio-panel {
+  background-color: var(--studio-panel);
+  border-color: var(--studio-border);
+  color: var(--studio-text);
+}
+
+.studio-card {
+  background-color: var(--studio-card);
+  border-color: var(--studio-border);
+  color: var(--studio-text);
+}
+
+.studio-soft {
+  background-color: var(--studio-card-soft);
+  color: var(--studio-text);
+}
+
+.studio-border {
+  border-color: var(--studio-border);
+}
+
+.studio-text {
+  color: var(--studio-text);
+}
+
+.studio-text-sub {
+  color: var(--studio-text-secondary);
+}
+
+.studio-text-muted {
+  color: var(--studio-text-muted);
+}
+
+.studio-btn-primary {
+  background-color: var(--studio-invert-bg);
+  color: var(--studio-invert-text);
+}
+
+.studio-btn-primary:hover {
+  background-color: var(--studio-accent);
+  color: #ffffff;
+}
+
+.studio-input {
+  background-color: var(--studio-card);
+  border-color: var(--studio-border);
+  color: var(--studio-text);
+}
+
+.studio-input::placeholder {
+  color: var(--studio-text-muted);
 }
 
 /* Custom sleek scrollbars */
@@ -34,11 +146,11 @@
   background: transparent;
 }
 .atelier-scroll::-webkit-scrollbar-thumb {
-  background: rgba(24, 22, 20, 0.14);
+  background: var(--studio-scroll);
   border-radius: 999px;
 }
 .atelier-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(24, 22, 20, 0.28);
+  background: var(--studio-gold);
 }
 
 /* Transparency checkerboard for garment cutout studio */
@@ -65,7 +177,7 @@
 }
 
 .animate-breathe {
-  animation: atelier-breathe 4.2s ease-in-out infinite;
+  animation: atelier-breathe 4.4s ease-in-out infinite;
 }
 
 /* Luxury AI neural fabric scan line reveal */
@@ -90,19 +202,29 @@
   animation: atelier-scan 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Glass pill styling */
+/* Adaptive & dark glass pills */
 .glass-pill {
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--studio-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--studio-glass-border);
+  color: var(--studio-text);
+}
+
+.glass-pill-light {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(24, 22, 20, 0.08);
+  color: #161412;
 }
 
 .glass-pill-dark {
-  background: rgba(24, 22, 20, 0.72);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(18, 17, 15, 0.76);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 248, 236, 0.13);
+  color: #F4EFE6;
 }
 
 /* Custom range input */
@@ -111,7 +233,7 @@ input[type="range"].atelier-range {
   appearance: none;
   height: 4px;
   border-radius: 999px;
-  background: #E2DCD2;
+  background: var(--studio-border-strong);
   outline: none;
 }
 input[type="range"].atelier-range::-webkit-slider-thumb {
@@ -120,12 +242,12 @@ input[type="range"].atelier-range::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #181614;
-  border: 2px solid #F7F4EF;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  background: var(--studio-gold);
+  border: 2px solid var(--studio-card);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   cursor: pointer;
   transition: transform 0.12s ease;
 }
 input[type="range"].atelier-range::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
+  transform: scale(1.16);
 }

@@ -14,6 +14,7 @@ import {
 interface CompareMirrorProps {
   model: ModelPreset;
   scene: ScenePreset;
+  studioTheme: 'obsidian' | 'ivory';
   outfitA: OutfitState;
   outfitB: OutfitState;
   photoUrlA?: string | null;
@@ -42,15 +43,21 @@ function RenderComparisonVisual({
   outfit,
   photoUrl,
   wardrobeMap,
+  isDark,
 }: {
   model: ModelPreset;
   outfit: OutfitState;
   photoUrl?: string | null;
   wardrobeMap: Map<string, GarmentItem>;
+  isDark: boolean;
 }) {
+  const frameClass = `relative aspect-[3/4] h-[82%] max-h-[780px] max-w-[90%] overflow-hidden rounded-[28px] shadow-[0_26px_64px_rgba(0,0,0,0.34)] ring-1 ${
+    isDark ? 'ring-[#D6B485]/28' : 'ring-black/10'
+  }`;
+
   if (photoUrl) {
     return (
-      <div className="relative aspect-[3/4] h-[82%] max-h-[760px] max-w-[90%] overflow-hidden rounded-3xl bg-[#F2EDE5] shadow-[0_20px_50px_rgba(24,22,20,0.16)] ring-1 ring-black/8">
+      <div className={`${frameClass} bg-[#EFEBE3]`}>
         <img
           src={photoUrl}
           alt="对比造型"
@@ -62,7 +69,7 @@ function RenderComparisonVisual({
   }
 
   return (
-    <div className="relative aspect-[3/4] h-[82%] max-h-[760px] max-w-[90%] overflow-hidden rounded-3xl bg-gradient-to-b from-[#F4F0E9] to-[#E6DFD3] shadow-[0_20px_50px_rgba(24,22,20,0.12)] ring-1 ring-black/8">
+    <div className={`${frameClass} bg-gradient-to-b from-[#F4F0E9] to-[#E6DFD3]`}>
       <img
         src={model.imageUrl}
         alt={model.name}
@@ -108,6 +115,7 @@ function RenderComparisonVisual({
 export function CompareMirror({
   model,
   scene,
+  studioTheme,
   outfitA,
   outfitB,
   photoUrlA,
@@ -124,21 +132,28 @@ export function CompareMirror({
   const itemsB = resolveItems(outfitB, wardrobeMap);
   const harmonyA = analyzeOutfitHarmony(itemsA);
   const harmonyB = analyzeOutfitHarmony(itemsB);
+  const isDark = studioTheme === 'obsidian';
 
   return (
     <div
-      className="relative flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#F4F0E9] to-[#E6DFD3] select-none"
-      style={!photoUrlA && !photoUrlB ? { background: scene.gradient } : undefined}
+      className="relative flex h-full w-full flex-col overflow-hidden select-none"
+      style={{
+        background: isDark
+          ? 'radial-gradient(ellipse at 50% 42%, #24211D 0%, #0E0D0C 82%)'
+          : !photoUrlA && !photoUrlB
+            ? scene.gradient
+            : 'linear-gradient(180deg, #F3EFE8 0%, #E5DDD0 100%)',
+      }}
     >
       {/* Top Compare Header */}
       <div className="relative z-30 flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
-        <div className="glass-pill flex items-center gap-3 rounded-full px-3.5 py-1.5 text-xs shadow-sm">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[#181614]">
-            <span className="h-2 w-2 rounded-full bg-[#B08A5A]" />
+        <div className="glass-pill flex items-center gap-3 rounded-full px-3.5 py-1.5 text-xs shadow-md">
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <span className="h-2 w-2 rounded-full bg-[#D6B485]" />
             {labelA}
           </span>
-          <span className="text-[#847D74]">
-            美学 {harmonyA.score} 分 · {itemsA.length} 件单品
+          <span className="studio-text-muted">
+            美学 {harmonyA.score} 分 · {itemsA.length} 件
           </span>
         </div>
 
@@ -146,7 +161,7 @@ export function CompareMirror({
           <button
             type="button"
             onClick={onLockCurrentAsA}
-            className="glass-pill flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#181614] hover:bg-white"
+            className="glass-pill flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium shadow-sm transition hover:border-[#D6B485]"
           >
             <BookmarkCheck className="h-3.5 w-3.5 text-[#C4654A]" />
             将当前 B 设为基准 A
@@ -154,26 +169,25 @@ export function CompareMirror({
           <button
             type="button"
             onClick={onAdoptA}
-            className="rounded-full bg-[#181614] px-3 py-1.5 text-xs font-medium text-[#F7F4EF] hover:bg-[#2D2926]"
+            className="rounded-full bg-[#D6B485] px-3.5 py-1.5 text-xs font-semibold text-[#121110] transition hover:bg-[#C4654A] hover:text-white"
           >
             采用方案 A
           </button>
         </div>
 
-        <div className="glass-pill flex items-center gap-3 rounded-full px-3.5 py-1.5 text-xs shadow-sm">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[#181614]">
+        <div className="glass-pill flex items-center gap-3 rounded-full px-3.5 py-1.5 text-xs shadow-md">
+          <span className="inline-flex items-center gap-1.5 font-semibold">
             <span className="h-2 w-2 rounded-full bg-[#C4654A]" />
             {labelB}
           </span>
-          <span className="text-[#847D74]">
-            美学 {harmonyB.score} 分 · {itemsB.length} 件单品
+          <span className="studio-text-muted">
+            美学 {harmonyB.score} 分 · {itemsB.length} 件
           </span>
         </div>
       </div>
 
       {/* Interactive Split Curtain Mirror */}
       <div className="relative flex-1 overflow-hidden">
-        {/* Layer B (Right half only, isolated stacking context) */}
         <div
           className="isolate absolute inset-0 z-10 flex items-center justify-center"
           style={{ clipPath: `inset(0 0 0 ${splitPct}%)` }}
@@ -183,10 +197,10 @@ export function CompareMirror({
             outfit={outfitB}
             photoUrl={photoUrlB}
             wardrobeMap={wardrobeMap}
+            isDark={isDark}
           />
         </div>
 
-        {/* Layer A (Left half only, isolated stacking context) */}
         <div
           className="isolate absolute inset-0 z-10 flex items-center justify-center"
           style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
@@ -196,15 +210,16 @@ export function CompareMirror({
             outfit={outfitA}
             photoUrl={photoUrlA}
             wardrobeMap={wardrobeMap}
+            isDark={isDark}
           />
         </div>
 
         {/* Divider line + handle */}
         <div
-          className="pointer-events-none absolute top-0 bottom-0 z-20 w-0.5 bg-white shadow-[0_0_14px_rgba(0,0,0,0.45)]"
+          className="pointer-events-none absolute top-0 bottom-0 z-20 w-0.5 bg-[#D6B485] shadow-[0_0_16px_rgba(214,180,133,0.75)]"
           style={{ left: `${splitPct}%` }}
         >
-          <div className="absolute top-1/2 left-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#181614] text-white shadow-lg">
+          <div className="absolute top-1/2 left-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#D6B485] bg-[#121110] text-[#D6B485] shadow-xl">
             <ArrowLeftRight className="h-4 w-4" />
           </div>
         </div>
@@ -221,14 +236,14 @@ export function CompareMirror({
       </div>
 
       {/* Bottom Comparison Insight Strip */}
-      <div className="relative z-30 mx-4 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-black/8 bg-white/88 px-4 py-2.5 text-xs backdrop-blur-md">
-        <div className="flex items-center gap-2 text-[#5C564F]">
-          <Sparkles className="h-3.5 w-3.5 text-[#B08A5A]" />
+      <div className="glass-pill relative z-30 mx-4 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-xs">
+        <div className="studio-text-sub flex items-center gap-2">
+          <Sparkles className="h-3.5 w-3.5 text-[#D6B485]" />
           <span>
             左右拖动中轴滑帘实拍对比两套方案；点击右侧「造型本」或左侧衣橱可即时替换对比方案。
           </span>
         </div>
-        <div className="font-semibold text-[#181614]">
+        <div className="font-semibold text-[#D6B485]">
           {harmonyB.score > harmonyA.score
             ? `方案 B 美学分领先 +${harmonyB.score - harmonyA.score} 分`
             : harmonyA.score > harmonyB.score

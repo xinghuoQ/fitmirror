@@ -87,15 +87,17 @@ export function StylingPanel({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = lookName.trim() || `灵感造型 ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+    const trimmed =
+      lookName.trim() ||
+      `灵感造型 ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
     onSaveCurrentLook(trimmed, lookOccasion);
     setLookName('');
   };
 
   return (
-    <aside className="flex h-full w-full flex-col border-l border-[#E6E0D6] bg-[#FAF8F4]">
+    <aside className="studio-panel flex h-full w-full flex-col border-l">
       {/* Tab Switcher */}
-      <div className="grid grid-cols-3 gap-1 border-b border-[#EAE4DA] p-2.5">
+      <div className="studio-border grid grid-cols-3 gap-1 border-b p-2.5">
         {[
           { id: 'style' as const, label: '色彩诊断', icon: Palette },
           { id: 'sizing' as const, label: '量体尺码', icon: Ruler },
@@ -107,8 +109,8 @@ export function StylingPanel({
             onClick={() => setActiveTab(id)}
             className={`flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-semibold transition ${
               activeTab === id
-                ? 'bg-[#181614] text-[#F7F4EF] shadow-xs'
-                : 'text-[#6E675E] hover:bg-[#EFEAE1] hover:text-[#181614]'
+                ? 'studio-btn-primary shadow-xs'
+                : 'studio-text-muted hover:opacity-100'
             }`}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -118,11 +120,11 @@ export function StylingPanel({
       </div>
 
       {/* Scrollable Tab Content */}
-      <div className="atelier-scroll flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="atelier-scroll flex-1 space-y-3.5 overflow-y-auto p-3.5">
         {activeTab === 'style' && (
           <>
             {/* Color Harmony Gauge Card */}
-            <div className="rounded-2xl border border-[#EAE4DA] bg-white p-4 shadow-2xs">
+            <div className="studio-card rounded-2xl border p-4 shadow-2xs">
               <div className="flex items-center gap-3.5">
                 <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">
                   <svg className="h-16 w-16 -rotate-90" viewBox="0 0 64 64">
@@ -131,57 +133,56 @@ export function StylingPanel({
                       cy="32"
                       r="26"
                       fill="none"
-                      stroke="#EFEAE1"
-                      strokeWidth="5"
+                      stroke="currentColor"
+                      className="opacity-12"
+                      strokeWidth="4.5"
                     />
                     <circle
                       cx="32"
                       cy="32"
                       r="26"
                       fill="none"
-                      stroke={harmony.score >= 85 ? '#C4654A' : '#B08A5A'}
-                      strokeWidth="5"
+                      stroke={harmony.score >= 85 ? '#C4654A' : '#D6B485'}
+                      strokeWidth="4.5"
                       strokeLinecap="round"
                       strokeDasharray={scoreCircumference}
                       strokeDashoffset={scoreOffset}
                       className="transition-all duration-500"
                     />
                   </svg>
-                  <span className="absolute font-serif text-lg font-bold text-[#181614]">
+                  <span className="studio-text absolute font-serif text-xl font-bold">
                     {harmony.score}
                   </span>
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <span className="inline-block rounded-full bg-[#F3EFE8] px-2 py-0.5 text-[10px] font-semibold text-[#B08A5A]">
+                  <span className="inline-block rounded-full bg-[#D6B485]/18 px-2.5 py-0.5 text-[10px] font-semibold text-[#C5A06C]">
                     {harmony.ruleLabel}
                   </span>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#46413B]">
+                  <p className="studio-text-sub mt-1.5 text-xs leading-relaxed">
                     {harmony.summary}
                   </p>
                 </div>
               </div>
 
-              {/* Palette dots */}
               {harmony.palette.length > 0 && (
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#F1ECE3] pt-3">
-                  <span className="text-[10px] font-medium text-[#847D74]">色卡</span>
+                <div className="studio-border mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3">
+                  <span className="studio-text-muted text-[10px] font-medium">色卡</span>
                   {harmony.palette.map((hex) => (
                     <span
                       key={hex}
                       title={hex}
-                      className="h-5 w-5 rounded-full border border-black/15 shadow-2xs"
+                      className="h-5 w-5 rounded-full border border-white/20 shadow-2xs ring-1 ring-black/15"
                       style={{ backgroundColor: hex }}
                     />
                   ))}
                 </div>
               )}
 
-              {/* Styling tips */}
-              <ul className="mt-2.5 space-y-1 text-[11px] text-[#6E675E]">
+              <ul className="studio-text-muted mt-2.5 space-y-1 text-[11px]">
                 {harmony.tips.map((tip, i) => (
                   <li key={i} className="flex items-start gap-1.5">
-                    <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-[#C4654A]" />
+                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#C4654A]" />
                     <span>{tip}</span>
                   </li>
                 ))}
@@ -189,13 +190,13 @@ export function StylingPanel({
             </div>
 
             {/* Smart One-Click Outfit Generator */}
-            <div className="rounded-2xl border border-[#EAE4DA] bg-white p-4">
+            <div className="studio-card rounded-2xl border p-4">
               <div className="mb-2.5 flex items-center justify-between">
-                <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[#181614]">
+                <h3 className="studio-text flex items-center gap-1.5 text-xs font-semibold">
                   <Wand2 className="h-3.5 w-3.5 text-[#C4654A]" />
                   一键灵感搭配
                 </h3>
-                <span className="text-[10px] text-[#9C948A]">快捷键 R</span>
+                <span className="studio-text-muted text-[10px]">快捷键 R</span>
               </div>
               <div className="grid grid-cols-3 gap-1.5">
                 {STYLE_TAGS.map((tag) => (
@@ -203,7 +204,7 @@ export function StylingPanel({
                     key={tag}
                     type="button"
                     onClick={() => onGenerateStyle(tag)}
-                    className="rounded-xl border border-[#E6E0D6] bg-[#FAF8F4] px-2 py-1.5 text-xs font-medium text-[#2D2926] transition hover:border-[#181614] hover:bg-[#181614] hover:text-[#F7F4EF]"
+                    className="studio-soft studio-text rounded-xl border border-transparent px-2 py-1.5 text-xs font-medium transition hover:border-[#D6B485]/60 hover:bg-[#D6B485]/15"
                   >
                     {tag}风
                   </button>
@@ -212,20 +213,20 @@ export function StylingPanel({
               <button
                 type="button"
                 onClick={() => onGenerateStyle('random')}
-                className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#EFEAE1] py-2 text-xs font-semibold text-[#181614] transition hover:bg-[#E4DCCE]"
+                className="studio-soft studio-text mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition hover:bg-[#D6B485]/20"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#B08A5A]" />
+                <Sparkles className="h-3.5 w-3.5 text-[#D6B485]" />
                 随机惊喜混搭
               </button>
             </div>
 
-            {/* Bulk Closet Matrix & Proposal Poster Card (Zero prices) */}
-            <div className="rounded-2xl border border-[#EAE4DA] bg-gradient-to-br from-[#181614] to-[#2C2723] p-4 text-[#F7F4EF]">
+            {/* Bulk Closet Matrix & Proposal Poster Card */}
+            <div className="rounded-2xl border border-[#D6B485]/28 bg-gradient-to-br from-[#1B1917] to-[#2B2520] p-4 text-[#F4EFE6]">
               <div className="flex items-center justify-between text-[11px] text-[#D6B485]">
-                <span>海量衣橱智能拓展</span>
+                <span className="font-semibold tracking-wide">海量衣橱智能拓展</span>
                 <span>当前穿戴 {activeItems.length} 件</span>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#F7F4EF]/80">
+              <p className="mt-1.5 text-xs leading-relaxed text-[#F4EFE6]/78">
                 上传几十件自有衣服后，可一键运算 Top 12 协调穿搭矩阵并自动连穿走秀展示。
               </p>
               <div className="mt-3 grid grid-cols-2 gap-2">
@@ -239,7 +240,7 @@ export function StylingPanel({
                 <button
                   type="button"
                   onClick={onOpenPoster}
-                  className="rounded-xl bg-[#F7F4EF] py-2 text-[11px] font-semibold text-[#181614] transition hover:bg-[#D6B485]"
+                  className="rounded-xl bg-[#F4EFE6] py-2 text-[11px] font-semibold text-[#121110] transition hover:bg-[#D6B485]"
                 >
                   导出方案海报
                 </button>
@@ -251,9 +252,9 @@ export function StylingPanel({
         {activeTab === 'sizing' && (
           <>
             {/* Body Measurements Lab */}
-            <div className="rounded-2xl border border-[#EAE4DA] bg-white p-4">
+            <div className="studio-card rounded-2xl border p-4">
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-[#181614]">
+                <h3 className="studio-text text-xs font-semibold">
                   三维量体参数（实时驱动 3D 体型）
                 </h3>
               </div>
@@ -266,8 +267,8 @@ export function StylingPanel({
                     onClick={() => onChangeBodyProfile({ gender: g.id })}
                     className={`rounded-lg py-1.5 text-[11px] font-medium transition ${
                       bodyProfile.gender === g.id
-                        ? 'bg-[#181614] text-[#F7F4EF]'
-                        : 'bg-[#F3EFE8] text-[#5C564F] hover:bg-[#E7E0D5]'
+                        ? 'studio-btn-primary'
+                        : 'studio-soft studio-text-sub hover:opacity-100'
                     }`}
                   >
                     {g.label}
@@ -284,9 +285,9 @@ export function StylingPanel({
                   { key: 'hipCm' as const, label: '臀围', min: 80, max: 116, unit: 'cm' },
                 ].map((field) => (
                   <label key={field.key} className="block">
-                    <div className="mb-1 flex justify-between text-[11px] text-[#5C564F]">
-                      <span>{field.label}</span>
-                      <span className="font-mono font-semibold text-[#181614]">
+                    <div className="mb-1 flex justify-between text-[11px]">
+                      <span className="studio-text-sub">{field.label}</span>
+                      <span className="font-mono font-semibold text-[#D6B485]">
                         {bodyProfile[field.key]} {field.unit}
                       </span>
                     </div>
@@ -304,8 +305,8 @@ export function StylingPanel({
                 ))}
               </div>
 
-              <div className="mt-3.5 border-t border-[#F1ECE3] pt-3">
-                <p className="mb-1.5 text-[11px] text-[#847D74]">穿着松紧偏好</p>
+              <div className="studio-border mt-3.5 border-t pt-3">
+                <p className="studio-text-muted mb-1.5 text-[11px]">穿着松紧偏好</p>
                 <div className="grid grid-cols-3 gap-1">
                   {FIT_PREFS.map((p) => (
                     <button
@@ -315,7 +316,7 @@ export function StylingPanel({
                       className={`rounded-lg py-1.5 text-[11px] font-medium transition ${
                         bodyProfile.fitPreference === p.id
                           ? 'bg-[#C4654A] text-white'
-                          : 'bg-[#F3EFE8] text-[#5C564F] hover:bg-[#E7E0D5]'
+                          : 'studio-soft studio-text-sub hover:opacity-100'
                       }`}
                     >
                       {p.label}
@@ -327,11 +328,11 @@ export function StylingPanel({
 
             {/* Real-Time Per-Garment Size Recommendations */}
             <div className="space-y-2.5">
-              <p className="text-[11px] font-semibold tracking-wider text-[#847D74] uppercase">
+              <p className="studio-text-muted text-[11px] font-semibold tracking-wider uppercase">
                 当前穿搭智能尺码报告
               </p>
               {activeItems.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[#DFD8CC] p-4 text-center text-xs text-[#847D74]">
+                <div className="studio-border studio-text-muted rounded-2xl border border-dashed p-4 text-center text-xs">
                   穿戴单品后自动生成精准尺码与部位贴合度报告
                 </div>
               ) : (
@@ -340,38 +341,38 @@ export function StylingPanel({
                   return (
                     <div
                       key={item.id}
-                      className="rounded-2xl border border-[#EAE4DA] bg-white p-3.5"
+                      className="studio-card rounded-2xl border p-3.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-semibold text-[#181614]">
+                        <span className="studio-text truncate text-xs font-semibold">
                           {item.name}
                         </span>
-                        <span className="shrink-0 rounded-full bg-[#181614] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#D6B485]">
+                        <span className="shrink-0 rounded-full bg-[#D6B485]/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#D6B485]">
                           {rec.size}
                         </span>
                       </div>
-                      <p className="mt-1 text-[10px] text-[#847D74]">
+                      <p className="studio-text-muted mt-1 text-[10px]">
                         置信度 {rec.confidence}% · {rec.fitLabel}
                       </p>
                       <div className="mt-2 space-y-1.5">
                         {rec.zones.map((z) => (
                           <div key={z.label} className="text-[10px]">
-                            <div className="flex justify-between text-[#5C564F]">
-                              <span>{z.label}</span>
+                            <div className="flex justify-between">
+                              <span className="studio-text-sub">{z.label}</span>
                               <span
                                 className={
                                   z.status === 'ideal'
-                                    ? 'font-medium text-emerald-700'
+                                    ? 'font-medium text-emerald-500'
                                     : 'font-medium text-[#C4654A]'
                                 }
                               >
                                 {z.statusLabel}
                               </span>
                             </div>
-                            <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-[#EFEAE1]">
+                            <div className="studio-soft mt-0.5 h-1.5 w-full overflow-hidden rounded-full">
                               <div
                                 className={`h-full rounded-full transition-all duration-300 ${
-                                  z.status === 'ideal' ? 'bg-emerald-600' : 'bg-[#C4654A]'
+                                  z.status === 'ideal' ? 'bg-emerald-500' : 'bg-[#C4654A]'
                                 }`}
                                 style={{ width: `${z.meter}%` }}
                               />
@@ -392,9 +393,9 @@ export function StylingPanel({
             {/* Save Current Look Form */}
             <form
               onSubmit={handleSave}
-              className="rounded-2xl border border-[#EAE4DA] bg-white p-3.5"
+              className="studio-card rounded-2xl border p-3.5"
             >
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#181614]">
+              <p className="studio-text mb-2 flex items-center gap-1.5 text-xs font-semibold">
                 <BookmarkPlus className="h-3.5 w-3.5 text-[#C4654A]" />
                 保存当前造型至个人造型本
               </p>
@@ -403,13 +404,13 @@ export function StylingPanel({
                 value={lookName}
                 onChange={(e) => setLookName(e.target.value)}
                 placeholder="造型名称（如：秋日法式约会）"
-                className="w-full rounded-xl border border-[#E6E0D6] bg-[#FAF8F4] px-3 py-1.5 text-xs text-[#181614] focus:border-[#181614] focus:outline-none"
+                className="studio-input w-full rounded-xl border px-3 py-1.5 text-xs focus:border-[#D6B485] focus:outline-none"
               />
               <div className="mt-2 flex gap-2">
                 <select
                   value={lookOccasion}
                   onChange={(e) => setLookOccasion(e.target.value)}
-                  className="flex-1 rounded-xl border border-[#E6E0D6] bg-[#FAF8F4] px-2.5 py-1.5 text-xs text-[#2D2926]"
+                  className="studio-input flex-1 rounded-xl border px-2.5 py-1.5 text-xs"
                 >
                   <option value="日常通勤">日常通勤</option>
                   <option value="咖啡探店">咖啡探店</option>
@@ -419,7 +420,7 @@ export function StylingPanel({
                 </select>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#181614] px-3.5 py-1.5 text-xs font-semibold text-[#F7F4EF] hover:bg-[#C4654A]"
+                  className="studio-btn-primary rounded-xl px-3.5 py-1.5 text-xs font-semibold transition"
                 >
                   收藏造型
                 </button>
@@ -429,23 +430,23 @@ export function StylingPanel({
             {/* User Saved Looks */}
             {savedLooks.length > 0 && (
               <div className="space-y-2">
-                <p className="text-[11px] font-semibold tracking-wider text-[#847D74] uppercase">
+                <p className="studio-text-muted text-[11px] font-semibold tracking-wider uppercase">
                   我的造型本 ({savedLooks.length})
                 </p>
                 {savedLooks.map((look) => (
                   <div
                     key={look.id}
-                    className="flex items-center justify-between gap-2 rounded-2xl border border-[#EAE4DA] bg-white p-3 transition hover:border-[#181614]/35"
+                    className="studio-card flex items-center justify-between gap-2 rounded-2xl border p-3 transition hover:border-[#D6B485]/60"
                   >
                     <button
                       type="button"
                       onClick={() => onApplyLook(look)}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <p className="truncate text-xs font-semibold text-[#181614]">
+                      <p className="studio-text truncate text-xs font-semibold">
                         {look.name}
                       </p>
-                      <p className="mt-0.5 text-[10px] text-[#847D74]">
+                      <p className="studio-text-muted mt-0.5 text-[10px]">
                         {look.occasion} · 点击一键换装
                       </p>
                     </button>
@@ -453,7 +454,7 @@ export function StylingPanel({
                       type="button"
                       title="删除造型"
                       onClick={() => onDeleteLook(look.id)}
-                      className="rounded-lg p-1.5 text-[#A49C92] hover:bg-red-50 hover:text-red-600"
+                      className="studio-text-muted rounded-lg p-1.5 hover:bg-red-500/15 hover:text-red-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -464,47 +465,49 @@ export function StylingPanel({
 
             {/* Curated Editorial Presets */}
             <div className="space-y-2">
-              <p className="text-[11px] font-semibold tracking-wider text-[#847D74] uppercase">
-                AI 实拍精选 Lookbook ({curatedLooks.length})
+              <p className="studio-text-muted text-[11px] font-semibold tracking-wider uppercase">
+                AI 360° 精选 Lookbook ({curatedLooks.length})
               </p>
               {curatedLooks.map((look) => (
                 <button
                   key={look.id}
                   type="button"
                   onClick={() => onApplyLook(look)}
-                  className="flex w-full items-center gap-3 rounded-2xl border border-[#EAE4DA] bg-white p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[#B08A5A] hover:shadow-xs"
+                  className="studio-card flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[#D6B485] hover:shadow-xs"
                 >
                   {look.photorealisticUrl && (
                     <img
                       src={look.photorealisticUrl}
                       alt={look.name}
-                      className="h-14 w-11 shrink-0 rounded-xl object-cover object-top ring-1 ring-black/8"
+                      className="h-14 w-11 shrink-0 rounded-xl object-cover object-top ring-1 ring-black/15"
                     />
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-[#181614]">{look.name}</p>
-                    <p className="mt-0.5 truncate text-[10px] text-[#847D74]">{look.occasion}</p>
+                    <p className="studio-text truncate text-xs font-semibold">
+                      {look.name}
+                    </p>
+                    <p className="studio-text-muted mt-0.5 truncate text-[10px]">
+                      {look.occasion}
+                    </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-[#F3EFE8] px-2.5 py-1 text-[10px] font-semibold text-[#B08A5A]">
-                    实拍试穿
+                  <span className="shrink-0 rounded-full bg-[#D6B485]/18 px-2.5 py-1 text-[10px] font-semibold text-[#C5A06C]">
+                    360° 实拍
                   </span>
                 </button>
               ))}
             </div>
 
             {/* Backup Export / Import */}
-            <div className="rounded-2xl border border-[#EAE4DA] bg-[#F3EFE8] p-3.5">
-              <p className="text-[11px] font-semibold text-[#2D2926]">
-                离线衣橱数据备份
-              </p>
-              <p className="mt-0.5 text-[10px] text-[#847D74]">
-                所有自传衣服与造型存于浏览器 IndexedDB，可随时打包迁移。
+            <div className="studio-soft studio-border rounded-2xl border p-3.5">
+              <p className="studio-text text-[11px] font-semibold">离线衣橱数据备份</p>
+              <p className="studio-text-muted mt-0.5 text-[10px]">
+                所有自传衣服、模特照与造型存于浏览器 IndexedDB，可随时打包迁移。
               </p>
               <div className="mt-2.5 grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={onExportBackup}
-                  className="flex items-center justify-center gap-1 rounded-xl bg-white py-1.5 text-[11px] font-medium text-[#181614] shadow-2xs hover:bg-[#181614] hover:text-white"
+                  className="studio-card studio-text flex items-center justify-center gap-1 rounded-xl border py-1.5 text-[11px] font-medium shadow-2xs transition hover:border-[#D6B485]"
                 >
                   <Download className="h-3 w-3" />
                   导出 JSON
@@ -512,7 +515,7 @@ export function StylingPanel({
                 <button
                   type="button"
                   onClick={() => importInputRef.current?.click()}
-                  className="flex items-center justify-center gap-1 rounded-xl bg-white py-1.5 text-[11px] font-medium text-[#181614] shadow-2xs hover:bg-[#181614] hover:text-white"
+                  className="studio-card studio-text flex items-center justify-center gap-1 rounded-xl border py-1.5 text-[11px] font-medium shadow-2xs transition hover:border-[#D6B485]"
                 >
                   <Upload className="h-3 w-3" />
                   导入恢复
