@@ -405,57 +405,6 @@ export const STARTER_GARMENTS: GarmentItem[] = [
   },
 ];
 
-export interface TurnaroundLookConfig {
-  id: string;
-  name: string;
-  subtitle: string;
-  curatedLookId: string;
-  angles: {
-    deg: number;
-    label: string;
-    imageUrl: string;
-  }[];
-}
-
-export const TURNAROUND_LOOKS: readonly TurnaroundLookConfig[] = [
-  {
-    id: 'turn-parisian',
-    name: '法式风衣造型',
-    subtitle: '女模 4 视角实拍环视',
-    curatedLookId: 'curated-parisian',
-    angles: [
-      { deg: 0, label: '正面', imageUrl: asset('turnaround/parisian-0.jpg') },
-      { deg: 45, label: '半侧', imageUrl: asset('turnaround/parisian-45.jpg') },
-      { deg: 90, label: '正侧', imageUrl: asset('turnaround/parisian-90.jpg') },
-      { deg: 180, label: '背面', imageUrl: asset('turnaround/parisian-180.jpg') },
-    ],
-  },
-  {
-    id: 'turn-commute',
-    name: '廓形西装学院风',
-    subtitle: '女模 4 视角实拍环视',
-    curatedLookId: 'curated-commute',
-    angles: [
-      { deg: 0, label: '正面', imageUrl: asset('turnaround/commute-0.jpg') },
-      { deg: 45, label: '半侧', imageUrl: asset('turnaround/commute-45.jpg') },
-      { deg: 90, label: '正侧', imageUrl: asset('turnaround/commute-90.jpg') },
-      { deg: 180, label: '背面', imageUrl: asset('turnaround/commute-180.jpg') },
-    ],
-  },
-  {
-    id: 'turn-male-street',
-    name: '青山街头叠穿',
-    subtitle: '男模 4 视角实拍环视',
-    curatedLookId: 'curated-tokyo-street',
-    angles: [
-      { deg: 0, label: '正面', imageUrl: asset('turnaround/male-street-0.jpg') },
-      { deg: 45, label: '半侧', imageUrl: asset('turnaround/male-street-45.jpg') },
-      { deg: 90, label: '正侧', imageUrl: asset('turnaround/male-street-90.jpg') },
-      { deg: 180, label: '背面', imageUrl: asset('turnaround/male-street-180.jpg') },
-    ],
-  },
-];
-
 export const CURATED_LOOKS: SavedLook[] = [
   {
     id: 'curated-parisian',
@@ -464,6 +413,11 @@ export const CURATED_LOOKS: SavedLook[] = [
     modelId: 'female',
     sceneId: 'atelier',
     photorealisticUrl: asset('looks/look-female-parisian.jpg'),
+    motionVideos: {
+      spin360: asset('videos/parisian-spin360.mp4'),
+      action: asset('videos/parisian-catwalk.mp4'),
+      actionLabel: 'T台走秀·摆拍',
+    },
     createdAt: 1,
     isCurated: true,
     outfit: {
@@ -492,6 +446,11 @@ export const CURATED_LOOKS: SavedLook[] = [
     modelId: 'female',
     sceneId: 'atelier',
     photorealisticUrl: asset('looks/look-female-commute.jpg'),
+    motionVideos: {
+      spin360: asset('videos/commute-spin360.mp4'),
+      action: asset('videos/commute-pose.mp4'),
+      actionLabel: '优雅摆拍·挥手',
+    },
     createdAt: 2,
     isCurated: true,
     outfit: {
@@ -574,6 +533,9 @@ export const CURATED_LOOKS: SavedLook[] = [
     modelId: 'male',
     sceneId: 'street',
     photorealisticUrl: asset('looks/look-male-street.jpg'),
+    motionVideos: {
+      spin360: asset('videos/male-spin360.mp4'),
+    },
     createdAt: 5,
     isCurated: true,
     outfit: {
