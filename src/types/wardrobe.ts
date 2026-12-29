@@ -38,7 +38,7 @@ export type SeasonTag = '四季' | '春夏' | '秋冬';
 
 export type MirrorMode = 'editorial' | 'fit3d' | 'compare' | 'flatlay';
 
-export type ModelPresetId = 'female' | 'male' | 'stylized';
+export type ModelPresetId = 'female' | 'male' | 'stylized' | (string & {});
 
 export type ScenePresetId = 'studio' | 'atelier' | 'street' | 'runway';
 
@@ -165,6 +165,7 @@ export interface ModelPreset {
   subtitle: string;
   imageUrl: string;
   anchors: Record<GarmentCategory, ModelAnchorBox>;
+  isCustom?: boolean;
 }
 
 export interface ScenePreset {
