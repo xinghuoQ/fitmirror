@@ -931,15 +931,15 @@ export default function App() {
       ) : (
         <header className="studio-header z-30 flex h-[52px] shrink-0 items-center justify-between gap-2 border-b px-4">
           {/* Brand Identity */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#D6B485]/40 bg-[#121110] text-[#D6B485] shadow-xs">
               <span className="font-serif text-sm font-bold tracking-wider">FM</span>
             </div>
             <div className="flex items-baseline gap-2">
-              <h1 className="studio-text font-serif text-lg font-semibold tracking-wide">
+              <h1 className="studio-text whitespace-nowrap font-serif text-base font-semibold tracking-wide xl:text-lg">
                 FitMirror Atelier
               </h1>
-              <span className="hidden rounded-full border border-[#D6B485]/35 bg-[#D6B485]/12 px-2 py-0.5 text-[9px] font-semibold tracking-[0.16em] text-[#D6B485] uppercase sm:inline-block">
+              <span className="hidden whitespace-nowrap rounded-full border border-[#D6B485]/35 bg-[#D6B485]/12 px-2 py-0.5 text-[9px] font-semibold tracking-[0.16em] text-[#D6B485] uppercase xl:inline-block">
                 V7 · 3DGS
               </span>
             </div>
@@ -948,7 +948,7 @@ export default function App() {
           {/* Center 4-Mode Mirror Switcher */}
           <nav
             aria-label="试衣镜视图切换"
-            className="studio-soft studio-border flex items-center gap-0.5 rounded-full border p-0.5"
+            className="studio-soft studio-border flex shrink-0 items-center gap-0.5 rounded-full border p-0.5"
           >
             {modeTabs.map(({ id, label, icon: Icon }) => (
               <button
@@ -956,14 +956,14 @@ export default function App() {
                 type="button"
                 aria-pressed={mirrorMode === id}
                 onClick={() => handleSwitchMode(id)}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold transition-colors xl:px-3 ${
                   mirrorMode === id
                     ? 'studio-btn-primary shadow-xs'
                     : 'bg-transparent studio-text-muted hover:opacity-100'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{label}</span>
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden md:inline">{label}</span>
               </button>
             ))}
           </nav>
@@ -1038,7 +1038,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setPitchActive((v) => !v)}
-              className={`hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition sm:flex ${
+              className={`hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition lg:flex ${
                 pitchActive
                   ? 'bg-[#C4654A] text-white'
                   : 'studio-card studio-text border hover:border-[#D6B485]'
