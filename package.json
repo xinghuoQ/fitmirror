@@ -2,7 +2,7 @@
   "name": "fitmirror",
   "version": "3.0.0",
   "private": true,
-  "description": "FitMirror Atelier — 虚拟试穿与数字衣橱工作室 (2D 实景试衣镜 · 360° 3D 秀场 · 智能抠图 · 色彩诊断 · OOTD 海报)",
+  "description": "FitMirror Atelier — 浏览器端虚拟试衣与数字衣橱工作台（360° 动态试衣镜 · WebGL 3DGS 空间 · 三维量体尺码 · 本地智能去背与 OOTD 海报）",
   "type": "module",
   "scripts": {
     "dev": "vite",
