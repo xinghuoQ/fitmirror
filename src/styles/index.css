@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Playfair Display", "Noto Serif SC", "Songti SC", Georgia, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --color-alabaster: #F7F4EF;
+  --color-linen: #EFEAE1;
+  --color-obsidian: #181614;
+  --color-charcoal: #2D2926;
+  --color-stone: #847D74;
+  --color-champagne: #B08A5A;
+  --color-terracotta: #C4654A;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    background-color: var(--color-alabaster);
+    color: var(--color-obsidian);
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Custom sleek scrollbars */
+.atelier-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.atelier-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.atelier-scroll::-webkit-scrollbar-thumb {
+  background: rgba(24, 22, 20, 0.14);
+  border-radius: 999px;
+}
+.atelier-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(24, 22, 20, 0.28);
+}
+
+/* Transparency checkerboard for garment cutout studio */
+.checkerboard-bg {
+  background-color: #f3f1ed;
+  background-image:
+    linear-gradient(45deg, #e2ddd5 25%, transparent 25%),
+    linear-gradient(-45deg, #e2ddd5 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e2ddd5 75%),
+    linear-gradient(-45deg, transparent 75%, #e2ddd5 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* Subtle studio breathing animation for 2D model */
+@keyframes atelier-breathe {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.004);
+  }
+}
+
+.animate-breathe {
+  animation: atelier-breathe 4.2s ease-in-out infinite;
+}
+
+/* Glass pill styling */
+.glass-pill {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(24, 22, 20, 0.08);
+}
+
+.glass-pill-dark {
+  background: rgba(24, 22, 20, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Custom range input */
+input[type="range"].atelier-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: #E2DCD2;
+  outline: none;
+}
+input[type="range"].atelier-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #181614;
+  border: 2px solid #F7F4EF;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+input[type="range"].atelier-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
