@@ -287,6 +287,22 @@ export function parseBackup(json: string): WardrobeBackupBundle {
     ...((record.avatar3D as Partial<Avatar3DConfig>) ?? {}),
   };
 
+  const customModels = Array.isArray(record.customModels)
+    ? record.customModels.filter(
+        (m): m is NonNullable<WardrobeBackupBundle['customModels']>[number] =>
+          Boolean(
+            m &&
+              typeof m === 'object' &&
+              typeof (m as { id?: unknown }).id === 'string' &&
+              typeof (m as { imageUrl?: unknown }).imageUrl === 'string'
+          )
+      )
+    : undefined;
+
+  const rackIds = Array.isArray(record.rackIds)
+    ? record.rackIds.filter((id): id is string => typeof id === 'string')
+    : undefined;
+
   return {
     version: 1,
     exportedAt:
@@ -297,5 +313,7 @@ export function parseBackup(json: string): WardrobeBackupBundle {
     savedLooks: record.savedLooks as WardrobeBackupBundle['savedLooks'],
     currentOutfit,
     avatar3D,
+    ...(customModels ? { customModels } : {}),
+    ...(rackIds ? { rackIds } : {}),
   };
 }

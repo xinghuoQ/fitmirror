@@ -180,8 +180,47 @@ describe('outfitEngine', () => {
     expect(parsed.version).toBe(1);
     expect(parsed.customItems).toHaveLength(1);
     expect(parsed.currentOutfit.slots.top).toBe('top-1');
+    expect(parsed.customModels).toBeUndefined();
+    expect(parsed.rackIds).toBeUndefined();
 
     expect(() => parseBackup('not-json')).toThrow();
     expect(() => parseBackup(JSON.stringify({ version: 999 }))).toThrow();
+  });
+
+  it('preserves customModels and rackIds in backup round-trips and filters malformed entries', () => {
+    const customModel = {
+      id: 'custom-model-1',
+      name: '品牌专属女模',
+      subtitle: '自传全身照',
+      imageUrl: 'data:image/png;base64,AAAA',
+      anchors: {
+        hat: { cx: 50, cy: 10, width: 18, height: 12 },
+        outerwear: { cx: 50, cy: 40, width: 40, height: 42 },
+        top: { cx: 50, cy: 36, width: 32, height: 28 },
+        bottom: { cx: 50, cy: 64, width: 34, height: 40 },
+        shoes: { cx: 50, cy: 89, width: 22, height: 10 },
+        accessory: { cx: 64, cy: 48, width: 16, height: 18 },
+      },
+    };
+    const json = serializeBackup({
+      customItems: [sampleWardrobe[0]!],
+      savedLooks: [],
+      currentOutfit: createInitialOutfit({ hat: 'hat-1' }),
+      avatar3D: DEFAULT_AVATAR_3D,
+      customModels: [customModel],
+      rackIds: ['hat-1', 'top-1'],
+    });
+    const parsed = parseBackup(json);
+    expect(parsed.customModels).toHaveLength(1);
+    expect(parsed.customModels?.[0]?.id).toBe('custom-model-1');
+    expect(parsed.rackIds).toEqual(['hat-1', 'top-1']);
+
+    // Malformed entries in optional arrays should be dropped cleanly
+    const mutated = JSON.parse(json) as Record<string, unknown>;
+    mutated.customModels = [customModel, { bad: true }, null];
+    mutated.rackIds = ['hat-1', 123, null];
+    const sanitized = parseBackup(JSON.stringify(mutated));
+    expect(sanitized.customModels).toHaveLength(1);
+    expect(sanitized.rackIds).toEqual(['hat-1']);
   });
 });

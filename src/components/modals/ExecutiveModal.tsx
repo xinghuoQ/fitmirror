@@ -130,14 +130,14 @@ export function ExecutiveModal({
 
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
               <div className="flex items-center justify-between text-xs text-white/60">
-                <span>单次试穿云端算力成本</span>
+                <span>算力部署方案</span>
                 <ShieldCheck className="h-4 w-4 text-sky-400" />
               </div>
               <p className="mt-2 font-serif text-3xl font-bold text-sky-400">
-                ¥0.00
+                100% 开源
               </p>
               <p className="mt-1 text-[10px] text-white/50">
-                端侧 WebGL + Canvas 零后端推理 · 隐私数据 100% 留存本地
+                端侧 WebGL 3DGS + Colab T4 免费推理 · 无商业 API 锁定
               </p>
             </div>
           </div>
@@ -185,12 +185,12 @@ export function ExecutiveModal({
                     desc: '同模特实拍 360° 丝滑手拖旋转（高频关键帧 0 延迟），内置 T 台走秀/摆拍动态与 2.5× 织物微距镜。',
                   },
                   {
-                    title: '高模骨骼 3D 雕塑人台与量体标注',
-                    desc: '采用专业骨骼 3D 数字人（支持自然待机/T台漫步/优雅致意动作），实时投影胸/腰/臀围度与松紧预警。',
+                    title: 'WebGL 3DGS 实时引擎 + 激光量体',
+                    desc: '浏览器端直接拖入标准 .ply/.splat 60fps 渲染（含 EWA 高斯/点云/深度场），并配备纯净三维激光量体扫描。',
                   },
                   {
-                    title: '海量自有衣橱批量导入与智能组套',
-                    desc: '支持一次拖入几十件衣服全自动 CIE-Lab 去背入库，一键运算 Top 12 配色矩阵并自动连穿走秀。',
+                    title: '零成本开源 Colab T4 试穿与重建管线',
+                    desc: '一键拉起 BiRefNet + CatVTON FP16 真试穿与 LGM / gsplat 3DGS 重建，彻底解决海量实拍衣服零 3D 建模成本。',
                   },
                   {
                     title: 'AB 实拍分屏决策 + 1080p 提案海报',
@@ -223,10 +223,10 @@ export function ExecutiveModal({
                   phase: 'Phase 1 · 当前可运行原型 (已达成)',
                   status: 'LIVE',
                   items: [
-                    '四重旗舰视图（AI 360° 动态试穿 / 3D 骨骼秀场 / AB 对比 / 平铺）',
-                    '5 段 720p 实拍 360° 旋转与走秀/摆拍视频 + 6 套高定实拍造型',
-                    '海量衣橱批量导衣去背 + 智能组套矩阵 + 自动连穿走秀',
-                    '专业 Mixamo 骨骼 3D 雕塑人台 + 3D 投影量体标注 + 1080p 海报',
+                    '四重旗舰视图（AI 360° 试衣镜 / WebGL 3DGS & 激光量体 / AB 对比 / 平铺）',
+                    '6/6 全系列 360° 环视与走秀视频 + 58k 4 视角 3DGS 实时样例',
+                    '零成本开源 Colab T4 后端（BiRefNet + CatVTON + LGM / gsplat）',
+                    '海量衣橱批量去背 + 今日试衣架 + 专属模特上传 + 4K 大屏投影',
                   ],
                 },
                 {

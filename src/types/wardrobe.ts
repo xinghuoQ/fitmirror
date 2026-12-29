@@ -184,6 +184,9 @@ export interface WardrobeBackupBundle {
   savedLooks: SavedLook[];
   currentOutfit: OutfitState;
   avatar3D: Avatar3DConfig;
+  /** Optional V7+ extensions preserved across backup/restore */
+  customModels?: ModelPreset[];
+  rackIds?: string[];
 }
 
 export const DEFAULT_FIT_TRANSFORM: FitTransform = {
