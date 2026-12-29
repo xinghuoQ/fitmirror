@@ -405,6 +405,57 @@ export const STARTER_GARMENTS: GarmentItem[] = [
   },
 ];
 
+export interface TurnaroundLookConfig {
+  id: string;
+  name: string;
+  subtitle: string;
+  curatedLookId: string;
+  angles: {
+    deg: number;
+    label: string;
+    imageUrl: string;
+  }[];
+}
+
+export const TURNAROUND_LOOKS: readonly TurnaroundLookConfig[] = [
+  {
+    id: 'turn-parisian',
+    name: '法式风衣造型',
+    subtitle: '女模 4 视角实拍环视',
+    curatedLookId: 'curated-parisian',
+    angles: [
+      { deg: 0, label: '正面', imageUrl: asset('turnaround/parisian-0.jpg') },
+      { deg: 45, label: '半侧', imageUrl: asset('turnaround/parisian-45.jpg') },
+      { deg: 90, label: '正侧', imageUrl: asset('turnaround/parisian-90.jpg') },
+      { deg: 180, label: '背面', imageUrl: asset('turnaround/parisian-180.jpg') },
+    ],
+  },
+  {
+    id: 'turn-commute',
+    name: '廓形西装学院风',
+    subtitle: '女模 4 视角实拍环视',
+    curatedLookId: 'curated-commute',
+    angles: [
+      { deg: 0, label: '正面', imageUrl: asset('turnaround/commute-0.jpg') },
+      { deg: 45, label: '半侧', imageUrl: asset('turnaround/commute-45.jpg') },
+      { deg: 90, label: '正侧', imageUrl: asset('turnaround/commute-90.jpg') },
+      { deg: 180, label: '背面', imageUrl: asset('turnaround/commute-180.jpg') },
+    ],
+  },
+  {
+    id: 'turn-male-street',
+    name: '青山街头叠穿',
+    subtitle: '男模 4 视角实拍环视',
+    curatedLookId: 'curated-tokyo-street',
+    angles: [
+      { deg: 0, label: '正面', imageUrl: asset('turnaround/male-street-0.jpg') },
+      { deg: 45, label: '半侧', imageUrl: asset('turnaround/male-street-45.jpg') },
+      { deg: 90, label: '正侧', imageUrl: asset('turnaround/male-street-90.jpg') },
+      { deg: 180, label: '背面', imageUrl: asset('turnaround/male-street-180.jpg') },
+    ],
+  },
+];
+
 export const CURATED_LOOKS: SavedLook[] = [
   {
     id: 'curated-parisian',
@@ -412,6 +463,7 @@ export const CURATED_LOOKS: SavedLook[] = [
     occasion: '法式探店 / 客户会面',
     modelId: 'female',
     sceneId: 'atelier',
+    photorealisticUrl: asset('looks/look-female-parisian.jpg'),
     createdAt: 1,
     isCurated: true,
     outfit: {
@@ -438,7 +490,8 @@ export const CURATED_LOOKS: SavedLook[] = [
     name: '都市极简 · 廓形西装学院风',
     occasion: '商务提案 / 职场通勤',
     modelId: 'female',
-    sceneId: 'runway',
+    sceneId: 'atelier',
+    photorealisticUrl: asset('looks/look-female-commute.jpg'),
     createdAt: 2,
     isCurated: true,
     outfit: {
@@ -462,12 +515,66 @@ export const CURATED_LOOKS: SavedLook[] = [
     },
   },
   {
+    id: 'curated-female-street',
+    name: '复古丹宁 · 机能街头叠穿',
+    occasion: '周末出游 / 潮流街拍',
+    modelId: 'female',
+    sceneId: 'street',
+    photorealisticUrl: asset('looks/look-female-street.jpg'),
+    createdAt: 3,
+    isCurated: true,
+    outfit: {
+      ...createInitialOutfit(
+        {
+          hat: 'hat-cap-navy',
+          outerwear: 'outer-denim-blue',
+          top: 'top-hoodie-oat',
+          bottom: 'bottom-cargo-olive',
+          shoes: 'shoes-gat-white',
+          accessory: null,
+        },
+        false
+      ),
+      fits: {
+        outerwear: { offsetX: 0, offsetY: -2, scale: 0.98, rotation: 0, brightness: 1, shadow: 0.45 },
+        top: { offsetX: 0, offsetY: 0, scale: 1.04, rotation: 0, brightness: 1, shadow: 0.45 },
+      },
+    },
+  },
+  {
+    id: 'curated-winter-cozy',
+    name: '暖冬格纹 · 羊绒松弛叠搭',
+    occasion: '咖啡探店 / 秋冬日常',
+    modelId: 'female',
+    sceneId: 'atelier',
+    photorealisticUrl: asset('looks/look-female-cozy.jpg'),
+    createdAt: 4,
+    isCurated: true,
+    outfit: {
+      ...createInitialOutfit(
+        {
+          hat: 'hat-beanie-cream',
+          outerwear: null,
+          top: 'top-hoodie-oat',
+          bottom: 'bottom-jeans-vintage',
+          shoes: 'shoes-gat-white',
+          accessory: 'acc-scarf-plaid',
+        },
+        false
+      ),
+      fits: {
+        accessory: { offsetX: 0, offsetY: 0, scale: 0.92, rotation: 0, brightness: 1, shadow: 0.45 },
+      },
+    },
+  },
+  {
     id: 'curated-tokyo-street',
-    name: '青山漫步 · 日系街头叠穿',
-    occasion: '周末出游 / 街拍打卡',
+    name: '青山漫步 · 男装街头叠穿',
+    occasion: '都市休闲 / 潮流打卡',
     modelId: 'male',
     sceneId: 'street',
-    createdAt: 3,
+    photorealisticUrl: asset('looks/look-male-street.jpg'),
+    createdAt: 5,
     isCurated: true,
     outfit: {
       ...createInitialOutfit(
@@ -489,27 +596,28 @@ export const CURATED_LOOKS: SavedLook[] = [
     },
   },
   {
-    id: 'curated-winter-cozy',
-    name: '暖冬格纹 · 潮玩软糯叠搭',
-    occasion: '潮流展示 / 创意社交',
-    modelId: 'stylized',
+    id: 'curated-male-tailored',
+    name: '经典摩登 · 男装风衣通勤',
+    occasion: '商务差旅 / 品牌发布',
+    modelId: 'male',
     sceneId: 'atelier',
-    createdAt: 4,
+    photorealisticUrl: asset('looks/look-male-tailored.jpg'),
+    createdAt: 6,
     isCurated: true,
     outfit: {
       ...createInitialOutfit(
         {
-          hat: 'hat-beanie-cream',
-          outerwear: null,
-          top: 'top-hoodie-oat',
+          hat: null,
+          outerwear: 'outer-trench-khaki',
+          top: 'top-stripe-mariniere',
           bottom: 'bottom-jeans-vintage',
-          shoes: 'shoes-gat-white',
-          accessory: 'acc-scarf-plaid',
+          shoes: 'shoes-chelsea-black',
+          accessory: null,
         },
         false
       ),
       fits: {
-        accessory: { offsetX: 0, offsetY: 0, scale: 0.92, rotation: 0, brightness: 1, shadow: 0.45 },
+        outerwear: { offsetX: 0, offsetY: 5, scale: 1.24, rotation: 0, brightness: 1, shadow: 0.45 },
       },
     },
   },
