@@ -4,10 +4,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { AvatarMorphScales, ZoneFitStatus } from '@/core/sizeEngine';
 import type { GarmentCategory, GarmentItem, LightingPresetId } from '@/types/wardrobe';
+import {
+  createBoneGarmentController,
+  type BoneGarmentController,
+} from './BoneGarmentRig';
 
 export type Studio3DActionId = 'idle' | 'walk' | 'agree' | 'headShake';
 export type Studio3DCameraId = 'full' | 'upper' | 'lower' | 'back';
 export type SculptFinishId = 'porcelain' | 'obsidian' | 'champagne';
+export type Studio3DViewMode = 'dressed' | 'scan';
 
 export interface MeasurementCallout2D {
   id: 'chest' | 'waist' | 'hip';
@@ -19,6 +24,7 @@ export interface MeasurementCallout2D {
 }
 
 export interface Studio3DVisualOptions {
+  studioView: Studio3DViewMode;
   action: Studio3DActionId;
   lighting: LightingPresetId;
   sculptFinish: SculptFinishId;
@@ -38,40 +44,50 @@ interface StudioTheme {
   keyIntensity: number;
   rimColor: number;
   rimIntensity: number;
+  coneColor: number;
+  coneOpacity: number;
 }
 
 const STUDIO_THEMES: Record<LightingPresetId, StudioTheme> = {
   spotlight: {
-    bg: 0x161412,
-    floor: 0x24201d,
-    keyColor: 0xfff4e4,
-    keyIntensity: 2.9,
-    rimColor: 0xd8b47c,
-    rimIntensity: 2.2,
+    bg: 0x11100f,
+    floor: 0x1f1c19,
+    keyColor: 0xfff1dc,
+    keyIntensity: 1.95,
+    rimColor: 0xd9b378,
+    rimIntensity: 1.75,
+    coneColor: 0xd9b378,
+    coneOpacity: 0.28,
   },
   daylight: {
     bg: 0xf2eee7,
     floor: 0xe4ddd2,
     keyColor: 0xfffaf2,
-    keyIntensity: 2.4,
+    keyIntensity: 1.75,
     rimColor: 0xffffff,
-    rimIntensity: 1.4,
+    rimIntensity: 1.05,
+    coneColor: 0xffffff,
+    coneOpacity: 0.12,
   },
   golden: {
-    bg: 0xeee1d2,
-    floor: 0xddc9b2,
+    bg: 0xede0d0,
+    floor: 0xdbc7b0,
     keyColor: 0xffd09a,
-    keyIntensity: 2.7,
+    keyIntensity: 1.9,
     rimColor: 0xffba72,
-    rimIntensity: 1.8,
+    rimIntensity: 1.35,
+    coneColor: 0xffd49e,
+    coneOpacity: 0.2,
   },
   editorial: {
-    bg: 0x1d2128,
-    floor: 0x282e38,
-    keyColor: 0xf2f7ff,
-    keyIntensity: 2.7,
-    rimColor: 0x7ab4f5,
-    rimIntensity: 2.0,
+    bg: 0x161a22,
+    floor: 0x202631,
+    keyColor: 0xf0f6ff,
+    keyIntensity: 1.95,
+    rimColor: 0x7cb6f7,
+    rimIntensity: 1.75,
+    coneColor: 0x7cb6f7,
+    coneOpacity: 0.26,
   },
 };
 
@@ -79,9 +95,9 @@ const SCULPT_FINISHES: Record<
   SculptFinishId,
   { body: number; joint: number; roughness: number; metalness: number }
 > = {
-  porcelain: { body: 0xf0ebe3, joint: 0x9d8663, roughness: 0.3, metalness: 0.1 },
-  obsidian: { body: 0x262422, joint: 0xc9a56b, roughness: 0.28, metalness: 0.35 },
-  champagne: { body: 0xcbb393, joint: 0x4b4238, roughness: 0.25, metalness: 0.55 },
+  porcelain: { body: 0xe2dbd0, joint: 0x9d8663, roughness: 0.36, metalness: 0.08 },
+  obsidian: { body: 0x242220, joint: 0xc9a56b, roughness: 0.28, metalness: 0.38 },
+  champagne: { body: 0xc4aa88, joint: 0x4b4238, roughness: 0.26, metalness: 0.55 },
 };
 
 const STATUS_HEX: Record<ZoneFitStatus, number> = {
@@ -94,11 +110,38 @@ const CAMERA_PRESETS: Record<
   Studio3DCameraId,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  full: { pos: [0.28, 1.02, 4.05], target: [0, 0.88, 0] },
-  upper: { pos: [0.16, 1.42, 1.72], target: [0, 1.34, 0] },
-  lower: { pos: [0.35, 0.56, 2.05], target: [0, 0.48, 0] },
-  back: { pos: [-0.28, 1.02, -3.95], target: [0, 0.88, 0] },
+  full: { pos: [0.3, 1.04, 3.88], target: [0, 0.9, 0] },
+  upper: { pos: [0.18, 1.44, 1.68], target: [0, 1.35, 0] },
+  lower: { pos: [0.34, 0.58, 2.02], target: [0, 0.5, 0] },
+  back: { pos: [-0.3, 1.04, -3.82], target: [0, 0.9, 0] },
 };
+
+function createStudioHaloTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(
+      size / 2,
+      size / 2,
+      8,
+      size / 2,
+      size / 2,
+      size / 2
+    );
+    grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grad.addColorStop(0.42, 'rgba(255,255,255,0.28)');
+    grad.addColorStop(0.8, 'rgba(255,255,255,0.04)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
 
 function createHairlineRing(
   rx: number,
@@ -131,10 +174,13 @@ export class RiggedStudioScene {
   private envRT: THREE.WebGLRenderTarget;
   private keyLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
-  private plinthMat: THREE.MeshStandardMaterial;
+  private plinthMat: THREE.MeshPhysicalMaterial;
+  private spotlightConeMat: THREE.MeshBasicMaterial;
 
   private stageGroup = new THREE.Group();
   private guidesGroup = new THREE.Group();
+  private laserSweepGroup = new THREE.Group();
+  private laserSweepPhase = 0;
 
   private xbotRoot: THREE.Object3D | null = null;
   private xbotMixer: THREE.AnimationMixer | null = null;
@@ -142,6 +188,8 @@ export class RiggedStudioScene {
   private xbotCurrentAction: THREE.AnimationAction | null = null;
   private xbotBodyMats: THREE.MeshStandardMaterial[] = [];
   private xbotJointMats: THREE.MeshStandardMaterial[] = [];
+  private garmentRig: BoneGarmentController | null = null;
+  private pendingOutfit: Partial<Record<GarmentCategory, GarmentItem | null>> = {};
 
   private options: Studio3DVisualOptions;
   private morphs: AvatarMorphScales;
@@ -183,7 +231,7 @@ export class RiggedStudioScene {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 0.94;
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
@@ -191,7 +239,7 @@ export class RiggedStudioScene {
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.65;
+    this.scene.environmentIntensity = 0.42;
 
     this.camera = new THREE.PerspectiveCamera(33, width / height, 0.1, 30);
     this.camera.position.set(...CAMERA_PRESETS.full.pos);
@@ -203,34 +251,53 @@ export class RiggedStudioScene {
     this.controls.enablePan = false;
     this.controls.minDistance = 1.1;
     this.controls.maxDistance = 4.6;
-    this.controls.minPolarAngle = 0.3;
+    this.controls.minPolarAngle = 0.28;
     this.controls.maxPolarAngle = Math.PI * 0.56;
     this.controls.addEventListener('start', () => {
       this.desiredCamPos = null;
       this.desiredTarget = null;
     });
 
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    this.scene.add(new THREE.AmbientLight(0xffffff, 0.28));
 
-    this.keyLight = new THREE.DirectionalLight(0xfff4e4, 2.9);
-    this.keyLight.position.set(2.3, 4.2, 3.2);
+    this.keyLight = new THREE.DirectionalLight(0xfff1dc, 1.95);
+    this.keyLight.position.set(2.4, 4.2, 3.0);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(1024, 1024);
     this.keyLight.shadow.bias = -0.0003;
     this.scene.add(this.keyLight);
 
-    this.rimLight = new THREE.DirectionalLight(0xd8b47c, 2.2);
-    this.rimLight.position.set(-2.2, 2.5, -2.8);
+    this.rimLight = new THREE.DirectionalLight(0xd9b378, 1.75);
+    this.rimLight.position.set(-2.4, 2.6, -2.8);
     this.scene.add(this.rimLight);
 
-    // Sleek Architectural Runway Plinth
-    this.plinthMat = new THREE.MeshStandardMaterial({
-      color: 0x24201d,
-      roughness: 0.36,
-      metalness: 0.16,
+    // Subtle Atmospheric Studio Backdrop Halo (positioned cleanly behind model — never washes out textiles!)
+    const haloTex = createStudioHaloTexture();
+    this.spotlightConeMat = new THREE.MeshBasicMaterial({
+      color: 0xd9b378,
+      map: haloTex,
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const backdropHalo = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 3.8),
+      this.spotlightConeMat
+    );
+    backdropHalo.position.set(0, 1.25, -1.75);
+    this.scene.add(backdropHalo);
+
+    // Architectural Clearcoat Runway Plinth + Dual Champagne Brass Inlays
+    this.plinthMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1f1c19,
+      roughness: 0.28,
+      metalness: 0.18,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.14,
     });
     const plinth = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.76, 0.82, 0.055, 64),
+      new THREE.CylinderGeometry(0.8, 0.88, 0.055, 72),
       this.plinthMat
     );
     plinth.position.y = -0.028;
@@ -238,20 +305,50 @@ export class RiggedStudioScene {
     this.scene.add(plinth);
 
     const brassMat = new THREE.MeshStandardMaterial({
-      color: 0xc8a46b,
-      roughness: 0.24,
-      metalness: 0.88,
+      color: 0xd4b078,
+      roughness: 0.22,
+      metalness: 0.9,
     });
-    const outerRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.77, 0.0045, 10, 72),
-      brassMat
+    [0.81, 0.54].forEach((r, idx) => {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(r, idx === 0 ? 0.005 : 0.0025, 10, 84),
+        brassMat
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.003;
+      this.scene.add(ring);
+    });
+
+    // Animated Vertical Holographic Body-Scan Laser Sweep Plane
+    const scanRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.46, 0.0045, 10, 72),
+      new THREE.MeshBasicMaterial({
+        color: 0xd6b485,
+        transparent: true,
+        opacity: 0.92,
+      })
     );
-    outerRing.rotation.x = Math.PI / 2;
-    outerRing.position.y = 0.003;
-    this.scene.add(outerRing);
+    scanRing.rotation.x = Math.PI / 2;
+    this.laserSweepGroup.add(scanRing);
+
+    const scanDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.455, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0xd6b485,
+        transparent: true,
+        opacity: 0.12,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    scanDisc.rotation.x = -Math.PI / 2;
+    this.laserSweepGroup.add(scanDisc);
+    this.laserSweepGroup.visible = options.studioView === 'scan';
 
     this.scene.add(this.stageGroup);
     this.stageGroup.add(this.guidesGroup);
+    this.stageGroup.add(this.laserSweepGroup);
 
     this.applyLighting(options.lighting);
     this.rebuildMeasurementGuides();
@@ -298,6 +395,12 @@ export class RiggedStudioScene {
         }
       }
 
+      // Attach calibrated bone-parented PBR couture garment rig
+      xbot.updateMatrixWorld(true);
+      this.garmentRig = createBoneGarmentController(xbot);
+      this.garmentRig.syncOutfit(this.pendingOutfit);
+      this.garmentRig.setVisible(this.options.studioView === 'dressed');
+
       this.applySculptFinish(this.options.sculptFinish);
       this.applyMorphs(this.morphs);
       this.playAction(this.options.action, true);
@@ -317,33 +420,26 @@ export class RiggedStudioScene {
     }
     for (const mat of this.xbotJointMats) {
       mat.color.setHex(spec.joint);
-      mat.roughness = 0.25;
+      mat.roughness = 0.24;
       mat.metalness = 0.85;
       mat.needsUpdate = true;
     }
   }
 
   private playAction(actionId: Studio3DActionId, immediate = false) {
-    const swap = (
-      map: Map<Studio3DActionId, THREE.AnimationAction>,
-      current: THREE.AnimationAction | null
-    ): THREE.AnimationAction | null => {
-      const next = map.get(actionId) ?? map.get('idle') ?? null;
-      if (!next || next === current) return current;
-      next.reset();
-      next.enabled = true;
-      next.setEffectiveTimeScale(actionId === 'walk' ? 0.92 : 1.0);
-      next.setEffectiveWeight(1);
-      next.play();
-      if (current && !immediate) {
-        current.crossFadeTo(next, 0.35, false);
-      } else if (current) {
-        current.stop();
-      }
-      return next;
-    };
-
-    this.xbotCurrentAction = swap(this.xbotActions, this.xbotCurrentAction);
+    const next = this.xbotActions.get(actionId) ?? this.xbotActions.get('idle') ?? null;
+    if (!next || next === this.xbotCurrentAction) return;
+    next.reset();
+    next.enabled = true;
+    next.setEffectiveTimeScale(actionId === 'walk' ? 0.92 : 1.0);
+    next.setEffectiveWeight(1);
+    next.play();
+    if (this.xbotCurrentAction && !immediate) {
+      this.xbotCurrentAction.crossFadeTo(next, 0.35, false);
+    } else if (this.xbotCurrentAction) {
+      this.xbotCurrentAction.stop();
+    }
+    this.xbotCurrentAction = next;
   }
 
   private rebuildMeasurementGuides() {
@@ -356,7 +452,8 @@ export class RiggedStudioScene {
       }
     }
 
-    if (!this.options.showLaserGuides) return;
+    const showRings = this.options.showLaserGuides && this.options.studioView === 'scan';
+    if (!showRings) return;
 
     const s = this.morphs.shoulderScale;
     const w = this.morphs.waistScale;
@@ -364,21 +461,23 @@ export class RiggedStudioScene {
     const ys = this.morphs.heightScale;
 
     this.guidesGroup.add(
-      createHairlineRing(0.21 * s, 0.145 * s, 1.32 * ys, STATUS_HEX[this.options.zoneStatus.chest]),
-      createHairlineRing(0.165 * w, 0.12 * w, 1.08 * ys, STATUS_HEX[this.options.zoneStatus.waist]),
-      createHairlineRing(0.205 * h, 0.145 * h, 0.93 * ys, STATUS_HEX[this.options.zoneStatus.hip])
+      createHairlineRing(0.215 * s, 0.148 * s, 1.33 * ys, STATUS_HEX[this.options.zoneStatus.chest]),
+      createHairlineRing(0.17 * w, 0.125 * w, 1.1 * ys, STATUS_HEX[this.options.zoneStatus.waist]),
+      createHairlineRing(0.21 * h, 0.15 * h, 0.95 * ys, STATUS_HEX[this.options.zoneStatus.hip])
     );
   }
 
   public applyLighting(preset: LightingPresetId) {
     const theme = STUDIO_THEMES[preset];
     this.scene.background = new THREE.Color(theme.bg);
-    this.scene.fog = new THREE.Fog(theme.bg, 5.4, 12.5);
+    this.scene.fog = new THREE.Fog(theme.bg, 5.5, 13.0);
     this.plinthMat.color.setHex(theme.floor);
     this.keyLight.color.setHex(theme.keyColor);
     this.keyLight.intensity = theme.keyIntensity;
     this.rimLight.color.setHex(theme.rimColor);
     this.rimLight.intensity = theme.rimIntensity;
+    this.spotlightConeMat.color.setHex(theme.coneColor);
+    this.spotlightConeMat.opacity = theme.coneOpacity;
   }
 
   public applyMorphs(morphs: AvatarMorphScales) {
@@ -399,11 +498,15 @@ export class RiggedStudioScene {
     if (next.lighting !== prevLighting) this.applyLighting(next.lighting);
     if (next.sculptFinish !== prevFinish) this.applySculptFinish(next.sculptFinish);
     if (next.action !== prevAction) this.playAction(next.action);
+
+    this.garmentRig?.setVisible(next.studioView === 'dressed');
+    this.laserSweepGroup.visible = next.studioView === 'scan';
     this.rebuildMeasurementGuides();
   }
 
-  public syncOutfit(_items: Partial<Record<GarmentCategory, GarmentItem | null>>) {
-    // Reserved for multi-mesh PBR texture mapping in Phase 2 custom rigged garment assets
+  public syncOutfit(items: Partial<Record<GarmentCategory, GarmentItem | null>>) {
+    this.pendingOutfit = { ...items };
+    this.garmentRig?.syncOutfit(items);
   }
 
   public setCameraPreset(preset: Studio3DCameraId) {
@@ -417,6 +520,44 @@ export class RiggedStudioScene {
     return this.renderer.domElement.toDataURL('image/png', 0.95);
   }
 
+  /**
+   * Captures a smooth WebM video clip directly from the live WebGL canvas for PPT/bidding decks.
+   */
+  public recordRunwayClip(durationMs = 5000): Promise<Blob> {
+    return new Promise((resolve, reject) => {
+      if (typeof MediaRecorder === 'undefined' || !this.renderer.domElement.captureStream) {
+        reject(new Error('当前浏览器不支持 WebGL 视频录制'));
+        return;
+      }
+      const stream = this.renderer.domElement.captureStream(30);
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : 'video/webm';
+      const chunks: BlobPart[] = [];
+      const recorder = new MediaRecorder(stream, {
+        mimeType,
+        videoBitsPerSecond: 4_200_000,
+      });
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        resolve(new Blob(chunks, { type: mimeType }));
+      };
+      recorder.onerror = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        reject(new Error('录制失败'));
+      };
+
+      recorder.start(200);
+      window.setTimeout(() => {
+        if (recorder.state === 'recording') recorder.stop();
+      }, durationMs);
+    });
+  }
+
   private handleResize() {
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
@@ -427,7 +568,7 @@ export class RiggedStudioScene {
 
   private emitProjectedCallouts() {
     if (!this.onCalloutsUpdate) return;
-    if (!this.options.showLaserGuides) {
+    if (!this.options.showLaserGuides || this.options.studioView !== 'scan') {
       this.onCalloutsUpdate([]);
       return;
     }
@@ -446,19 +587,19 @@ export class RiggedStudioScene {
       {
         id: 'chest',
         label: '胸围',
-        world: new THREE.Vector3(0.22 * this.morphs.shoulderScale, 1.32 * ys, 0),
+        world: new THREE.Vector3(0.22 * this.morphs.shoulderScale, 1.33 * ys, 0),
         status: this.options.zoneStatus.chest,
       },
       {
         id: 'waist',
         label: '腰围',
-        world: new THREE.Vector3(0.18 * this.morphs.waistScale, 1.08 * ys, 0),
+        world: new THREE.Vector3(0.18 * this.morphs.waistScale, 1.1 * ys, 0),
         status: this.options.zoneStatus.waist,
       },
       {
         id: 'hip',
         label: '臀围',
-        world: new THREE.Vector3(0.22 * this.morphs.hipScale, 0.93 * ys, 0),
+        world: new THREE.Vector3(0.22 * this.morphs.hipScale, 0.95 * ys, 0),
         status: this.options.zoneStatus.hip,
       },
     ];
@@ -486,7 +627,14 @@ export class RiggedStudioScene {
     this.xbotMixer?.update(dt);
 
     if (this.options.autoSpin) {
-      this.stageGroup.rotation.y += dt * 0.42;
+      this.stageGroup.rotation.y += dt * 0.45;
+    }
+
+    if (this.laserSweepGroup.visible) {
+      this.laserSweepPhase += dt * 1.45;
+      const ys = this.morphs.heightScale;
+      const sweepY = (0.9 + Math.sin(this.laserSweepPhase) * 0.84) * ys;
+      this.laserSweepGroup.position.y = sweepY;
     }
 
     if (this.desiredCamPos && this.desiredTarget) {
@@ -507,6 +655,7 @@ export class RiggedStudioScene {
     this.disposed = true;
     cancelAnimationFrame(this.rafId);
     this.resizeObserver.disconnect();
+    this.garmentRig?.dispose();
     this.controls.dispose();
     this.envRT.dispose();
     this.pmrem.dispose();
