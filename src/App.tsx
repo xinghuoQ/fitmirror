@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   BarChart3,
-  Box,
   Camera,
   Eraser,
   HelpCircle,
   LayoutGrid,
   Play,
   Redo2,
+  RotateCw,
+  Ruler,
   Shirt,
   Sliders,
   Sparkles,
@@ -43,6 +44,7 @@ import {
   MODEL_PRESETS,
   SCENE_PRESETS,
   STARTER_GARMENTS,
+  TURNAROUND_LOOKS,
 } from '@/data/starterWardrobe';
 import {
   CATEGORIES,
@@ -61,6 +63,7 @@ import {
 } from '@/types/wardrobe';
 import { WardrobeSidebar } from '@/components/wardrobe/WardrobeSidebar';
 import { EditorialMirror } from '@/components/mirror/EditorialMirror';
+import { Turntable360View } from '@/components/mirror/Turntable360View';
 import { Runway3DView, type Runway3DHandle } from '@/components/mirror/Runway3DView';
 import { CompareMirror } from '@/components/mirror/CompareMirror';
 import { FlatLayBoard } from '@/components/mirror/FlatLayBoard';
@@ -92,25 +95,53 @@ const INITIAL_TELEMETRY: TryOnTelemetry = {
   sessionStartedAt: Date.now(),
 };
 
+function findPhotorealisticMatch(
+  outfit: OutfitState,
+  modelId: ModelPresetId
+): SavedLook | null {
+  for (const look of CURATED_LOOKS) {
+    if (!look.photorealisticUrl) continue;
+    if (look.modelId !== modelId) continue;
+    const allMatch = CATEGORIES.every(
+      (cat) => look.outfit.slots[cat.id] === outfit.slots[cat.id]
+    );
+    if (allMatch) return look;
+  }
+  return null;
+}
+
 export default function App() {
   const defaultLook = CURATED_LOOKS[0]!;
+  const secondLook = CURATED_LOOKS[1]!;
 
   const [customItems, setCustomItems] = useState<GarmentItem[]>([]);
   const [savedLooks, setSavedLooks] = useState<SavedLook[]>([]);
-  const [favorites, setFavorites] = useState<Set<string>>(() => new Set(['outer-trench-khaki', 'top-stripe-mariniere']));
+  const [favorites, setFavorites] = useState<Set<string>>(
+    () => new Set(['outer-trench-khaki', 'top-stripe-mariniere'])
+  );
   const [activeCategory, setActiveCategory] = useState<GarmentCategory>('outerwear');
   const [mirrorMode, setMirrorMode] = useState<MirrorMode>('editorial');
   const [modelId, setModelId] = useState<ModelPresetId>(defaultLook.modelId);
   const [sceneId, setSceneId] = useState<ScenePresetId>(defaultLook.sceneId);
+  const [turnaroundId, setTurnaroundId] = useState<string>(TURNAROUND_LOOKS[0]!.id);
   const [avatar3D, setAvatar3D] = useState<Avatar3DConfig>(DEFAULT_AVATAR_3D);
   const [bodyProfile, setBodyProfile] = useState<BodyProfile>(DEFAULT_BODY_PROFILE);
 
   const [history, setHistory] = useState<OutfitHistory>(() =>
     createHistory(defaultLook.outfit)
   );
-  const [compareBaseline, setCompareBaseline] = useState<OutfitState>(
-    CURATED_LOOKS[1]!.outfit
-  );
+  const [compareBaseline, setCompareBaseline] = useState<{
+    outfit: OutfitState;
+    modelId: ModelPresetId;
+    label: string;
+    photoUrl?: string | null;
+  }>({
+    outfit: secondLook.outfit,
+    modelId: secondLook.modelId,
+    label: `方案 A · ${secondLook.name.split(' · ')[0]}`,
+    photoUrl: secondLook.photorealisticUrl ?? null,
+  });
+
   const [selectedFitCat, setSelectedFitCat] = useState<GarmentCategory | null>(null);
   const [telemetry, setTelemetry] = useState<TryOnTelemetry>(INITIAL_TELEMETRY);
 
@@ -133,7 +164,6 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   }, []);
 
-  // Hydrate persisted custom wardrobe & looks from IndexedDB
   useEffect(() => {
     let mounted = true;
     Promise.all([
@@ -166,6 +196,11 @@ export default function App() {
 
   const outfit = history.present;
 
+  const matchedPhotorealisticLook = useMemo(
+    () => findPhotorealisticMatch(outfit, modelId),
+    [outfit, modelId]
+  );
+
   const wornItems = useMemo(() => {
     const result: Partial<Record<GarmentCategory, GarmentItem | null>> = {};
     for (const cat of CATEGORIES) {
@@ -194,7 +229,7 @@ export default function App() {
   );
 
   const avgSizeConfidence = useMemo(() => {
-    if (activeGarmentList.length === 0) return 90;
+    if (activeGarmentList.length === 0) return 91;
     const sum = activeGarmentList.reduce(
       (acc, item) => acc + recommendGarmentSize(bodyProfile, item.category).confidence,
       0
@@ -275,7 +310,7 @@ export default function App() {
       const next = generateStyledOutfit(allGarments, theme);
       commitOutfit(next);
       setTelemetry((prev) => ({ ...prev, tryOnEvents: prev.tryOnEvents + 4 }));
-      showToast(theme === 'random' ? '已生成随机惊喜穿搭' : `已生成「${theme}风」整套搭配`);
+      showToast(theme === 'random' ? '已生成随机自由混搭造型' : `已生成「${theme}风」搭配`);
     },
     [allGarments, commitOutfit, showToast]
   );
@@ -297,6 +332,7 @@ export default function App() {
       setActiveCategory(item.category);
       commitOutfit(toggleGarmentInOutfit(outfit, item));
       setUploadOpen(false);
+      setMirrorMode('editorial');
       setTelemetry((prev) => ({
         ...prev,
         customUploads: prev.customUploads + 1,
@@ -325,6 +361,7 @@ export default function App() {
         outfit,
         modelId,
         sceneId,
+        photorealisticUrl: matchedPhotorealisticLook?.photorealisticUrl,
         createdAt: Date.now(),
       };
       setSavedLooks((prev) => [newLook, ...prev]);
@@ -332,7 +369,7 @@ export default function App() {
       setTelemetry((prev) => ({ ...prev, looksSaved: prev.looksSaved + 1 }));
       showToast(`造型「${name}」已保存至本地造型本`);
     },
-    [outfit, modelId, sceneId, showToast]
+    [outfit, modelId, sceneId, matchedPhotorealisticLook, showToast]
   );
 
   const handleApplyLook = useCallback(
@@ -340,8 +377,10 @@ export default function App() {
       commitOutfit(look.outfit);
       setModelId(look.modelId);
       setSceneId(look.sceneId);
+      const matchingTurn = TURNAROUND_LOOKS.find((t) => t.curatedLookId === look.id);
+      if (matchingTurn) setTurnaroundId(matchingTurn.id);
       setTelemetry((prev) => ({ ...prev, tryOnEvents: prev.tryOnEvents + 4 }));
-      showToast(`已一键试穿「${look.name}」`);
+      showToast(`已切换至「${look.name}」`);
     },
     [commitOutfit, showToast]
   );
@@ -365,7 +404,10 @@ export default function App() {
 
   const handleOpenPoster = useCallback(() => {
     const customStageDataUrl =
-      mirrorMode === 'runway3d' ? runwayRef.current?.captureSnapshot() ?? null : null;
+      mirrorMode === 'fit3d'
+        ? runwayRef.current?.captureSnapshot() ?? null
+        : matchedPhotorealisticLook?.photorealisticUrl ?? null;
+
     setPosterPayload({
       model: currentModel,
       scene: currentScene,
@@ -379,7 +421,16 @@ export default function App() {
       ...prev,
       postersExported: prev.postersExported + 1,
     }));
-  }, [mirrorMode, currentModel, currentScene, outfit, wornItems, harmony, bodyProfile]);
+  }, [
+    mirrorMode,
+    matchedPhotorealisticLook,
+    currentModel,
+    currentScene,
+    outfit,
+    wornItems,
+    harmony,
+    bodyProfile,
+  ]);
 
   const handleExportBackup = useCallback(() => {
     const json = serializeBackup({
@@ -413,7 +464,9 @@ export default function App() {
         setSavedLooks(bundle.savedLooks);
         commitOutfit(bundle.currentOutfit);
         setAvatar3D(bundle.avatar3D);
-        showToast(`成功恢复 ${bundle.customItems.length} 件自传单品与 ${bundle.savedLooks.length} 套造型`);
+        showToast(
+          `成功恢复 ${bundle.customItems.length} 件自传单品与 ${bundle.savedLooks.length} 套造型`
+        );
       } catch (err) {
         showToast(err instanceof Error ? err.message : '导入失败，请检查文件格式');
       }
@@ -421,7 +474,7 @@ export default function App() {
     [commitOutfit, showToast]
   );
 
-  // Automated Pitch Presentation Tour for Bidding / Proposal Demos
+  // Automated Executive Pitch Tour for Bidding Presentations
   useEffect(() => {
     if (!pitchActive) {
       setPitchCaption(null);
@@ -430,47 +483,56 @@ export default function App() {
 
     const steps: Array<{ caption: string; run: () => void }> = [
       {
-        caption: '① 2D 实景试衣镜 · 法式风衣多层叠穿与巴黎影棚氛围',
+        caption: '① AI 实景高定试穿 · Vogue 级真实布料垂坠与光影还原',
         run: () => {
-          setMirrorMode('editorial');
           const look = CURATED_LOOKS[0]!;
+          setMirrorMode('editorial');
           setModelId(look.modelId);
           setSceneId(look.sceneId);
           commitOutfit(look.outfit);
         },
       },
       {
-        caption: '② 跨模特与街景切换 · 东京青山街头叠穿实时预览',
+        caption: '② 一键同模换装 · 商务廓形西装与学院百褶裙无缝切换',
         run: () => {
-          const look = CURATED_LOOKS[2]!;
+          const look = CURATED_LOOKS[1]!;
+          setMirrorMode('editorial');
           setModelId(look.modelId);
           setSceneId(look.sceneId);
           commitOutfit(look.outfit);
         },
       },
       {
-        caption: '③ AB 双方案分屏对比镜 · 色彩美学与整套预算直观 PK',
+        caption: '③ 360° 实拍多角度环视 · 支持正/侧/背环拍与 2.5× 面料微距放大镜',
         run: () => {
-          setModelId('female');
-          setSceneId('atelier');
-          setCompareBaseline(CURATED_LOOKS[0]!.outfit);
-          commitOutfit(CURATED_LOOKS[1]!.outfit);
+          setTurnaroundId(TURNAROUND_LOOKS[0]!.id);
+          setMirrorMode('turntable360');
+        },
+      },
+      {
+        caption: '④ AB 实拍分屏对比镜 · 同一模特两套高定造型滑帘直观决策',
+        run: () => {
+          const lookA = CURATED_LOOKS[1]!;
+          const lookB = CURATED_LOOKS[0]!;
+          setCompareBaseline({
+            outfit: lookA.outfit,
+            modelId: lookA.modelId,
+            label: `方案 A · ${lookA.name.split(' · ')[0]}`,
+            photoUrl: lookA.photorealisticUrl ?? null,
+          });
+          setModelId(lookB.modelId);
+          commitOutfit(lookB.outfit);
           setMirrorMode('compare');
         },
       },
       {
-        caption: '④ 360° 参数化 3D 秀场 · 三围量体联动形变与聚光灯巡展',
+        caption: '⑤ CLO3D 级 3D 量体与热力人台 · 激光围度扫描与 XS–XXL 松紧预警',
         run: () => {
-          setMirrorMode('runway3d');
-          setAvatar3D((prev) => ({
-            ...prev,
-            lighting: 'spotlight',
-            pose: 'turntable',
-          }));
+          setMirrorMode('fit3d');
         },
       },
       {
-        caption: '⑤ OOTD 平铺展板与商业 SKU 清单 · 推荐尺码与预算一键成单',
+        caption: '⑥ OOTD 商业平铺展板 · 推荐尺码、SKU 清单与整套预算一键成单',
         run: () => {
           setMirrorMode('flatlay');
         },
@@ -486,7 +548,7 @@ export default function App() {
       const step = steps[index]!;
       step.run();
       setPitchCaption(step.caption);
-    }, 4200);
+    }, 4400);
 
     return () => window.clearInterval(timer);
   }, [pitchActive, commitOutfit]);
@@ -533,8 +595,9 @@ export default function App() {
   }, [handleGenerateStyle, handleToggleTuckTop]);
 
   const modeTabs: { id: MirrorMode; label: string; icon: typeof Sparkles }[] = [
-    { id: 'editorial', label: '实景试衣镜', icon: Sparkles },
-    { id: 'runway3d', label: '360° 3D秀场', icon: Box },
+    { id: 'editorial', label: 'AI 实景试穿', icon: Sparkles },
+    { id: 'turntable360', label: '360° 实拍环视', icon: RotateCw },
+    { id: 'fit3d', label: '3D 智能量体', icon: Ruler },
     { id: 'compare', label: 'AB 对比镜', icon: ArrowLeftRight },
     { id: 'flatlay', label: 'OOTD 展板', icon: LayoutGrid },
   ];
@@ -542,53 +605,52 @@ export default function App() {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#F7F4EF] text-[#181614]">
       {/* Luxury Atelier Top Header */}
-      <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#E6E0D6] bg-white/95 px-4 backdrop-blur-md">
+      <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#E6E0D6] bg-white/95 px-4 backdrop-blur-md">
         {/* Brand Identity */}
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#181614] text-[#D6B485] shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#181614] text-[#D6B485] shadow-xs">
             <span className="font-serif text-base font-bold">FM</span>
           </div>
           <div className="leading-tight">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <h1 className="font-serif text-base font-bold tracking-tight text-[#181614]">
                 FitMirror Atelier
               </h1>
-              <span className="hidden rounded-full bg-[#F3EFE8] px-2 py-0.5 text-[10px] font-semibold text-[#B08A5A] sm:inline-block">
-                V3.0 旗舰版
+              <span className="hidden rounded-full bg-[#181614] px-2 py-0.5 text-[9px] font-semibold tracking-wider text-[#D6B485] sm:inline-block">
+                V4.0 商业版
               </span>
             </div>
-            <p className="hidden text-[10px] text-[#847D74] md:block">
-              智慧虚拟试衣间 · 2.5D 实景 / 3D 参数化人台 / 量体尺码 / 智能抠图
+            <p className="hidden text-[10px] text-[#847D74] xl:block">
+              AI 实拍试穿 · 360° 环视微距 · 3D 激光量体热力人台 · 端侧智能抠图
             </p>
           </div>
         </div>
 
-        {/* Center Quad-View Mirror Mode Switcher */}
+        {/* Center 5-Mode Mirror Switcher */}
         <nav
           aria-label="试衣镜视图切换"
-          className="flex items-center gap-1 rounded-full border border-[#E6E0D6] bg-[#F5F1EA] p-1"
+          className="flex items-center gap-0.5 rounded-full border border-[#E6E0D6] bg-[#F5F1EA] p-1"
         >
           {modeTabs.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => handleSwitchMode(id)}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition xl:px-3 ${
                 mirrorMode === id
                   ? 'bg-[#181614] text-[#F7F4EF] shadow-xs'
                   : 'text-[#6E675E] hover:text-[#181614]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{label}</span>
+              <span className="hidden md:inline">{label}</span>
             </button>
           ))}
         </nav>
 
         {/* Right Action Controls */}
         <div className="flex items-center gap-1.5">
-          {/* Undo / Redo / Clear */}
-          <div className="hidden items-center gap-0.5 rounded-full border border-[#E6E0D6] bg-[#FAF8F4] p-0.5 lg:flex">
+          <div className="hidden items-center gap-0.5 rounded-full border border-[#E6E0D6] bg-[#FAF8F4] p-0.5 2xl:flex">
             <button
               type="button"
               title="撤销 (Ctrl+Z)"
@@ -623,10 +685,10 @@ export default function App() {
           <button
             type="button"
             onClick={() => setExecutiveOpen(true)}
-            className="flex items-center gap-1.5 rounded-full border border-[#D8C5A8] bg-[#FAF4EA] px-3 py-1.5 text-xs font-semibold text-[#8A6434] transition hover:bg-[#181614] hover:text-[#D6B485] hover:border-[#181614]"
+            className="flex items-center gap-1.5 rounded-full border border-[#D8C5A8] bg-[#FAF4EA] px-3 py-1.5 text-xs font-semibold text-[#8A6434] transition hover:border-[#181614] hover:bg-[#181614] hover:text-[#D6B485]"
           >
             <BarChart3 className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">商业演示舱</span>
+            <span className="hidden lg:inline">商业演示舱</span>
           </button>
 
           <button
@@ -664,7 +726,7 @@ export default function App() {
             type="button"
             title="键盘快捷键 (?)"
             onClick={() => setShortcutsOpen(true)}
-            className="hidden rounded-full p-1.5 text-[#847D74] hover:bg-[#F3EFE8] hover:text-[#181614] md:inline-flex"
+            className="hidden rounded-full p-1.5 text-[#847D74] hover:bg-[#F3EFE8] hover:text-[#181614] lg:inline-flex"
           >
             <HelpCircle className="h-4 w-4" />
           </button>
@@ -673,8 +735,8 @@ export default function App() {
 
       {/* Main 3-Column Studio Workbench */}
       <main className="relative flex min-h-0 flex-1 overflow-hidden">
-        {/* Left Wardrobe Panel (Desktop permanent / Mobile drawer) */}
-        <div className="hidden h-full w-72 shrink-0 lg:block xl:w-80">
+        {/* Left Wardrobe Panel */}
+        <div className="hidden h-full w-68 shrink-0 lg:block xl:w-76">
           <WardrobeSidebar
             items={allGarments}
             activeCategory={activeCategory}
@@ -691,8 +753,8 @@ export default function App() {
           />
         </div>
 
-        {/* Center Fitting Mirror Stage */}
-        <section className="relative flex-1 min-w-0 h-full overflow-hidden">
+        {/* Center Flagship Fitting Mirror Stage */}
+        <section className="relative h-full min-w-0 flex-1 overflow-hidden">
           {mirrorMode === 'editorial' && (
             <EditorialMirror
               model={currentModel}
@@ -700,12 +762,15 @@ export default function App() {
               outfit={outfit}
               wornItems={wornItems}
               morphs={morphs}
+              matchedPhotorealisticLook={matchedPhotorealisticLook}
+              curatedLooks={CURATED_LOOKS}
               selectedCategory={selectedFitCat}
               onSelectCategory={setSelectedFitCat}
               onUpdateFit={handleUpdateFit}
               onResetFit={handleResetFit}
               onRemoveSlot={handleRemoveSlot}
               onToggleTuckTop={handleToggleTuckTop}
+              onApplyLook={handleApplyLook}
               models={MODEL_PRESETS}
               scenes={SCENE_PRESETS}
               onChangeModel={setModelId}
@@ -713,14 +778,30 @@ export default function App() {
             />
           )}
 
-          {mirrorMode === 'runway3d' && (
+          {mirrorMode === 'turntable360' && (
+            <Turntable360View
+              looks={TURNAROUND_LOOKS}
+              activeLookId={turnaroundId}
+              onSelectLook={(id) => {
+                setTurnaroundId(id);
+                const turn = TURNAROUND_LOOKS.find((t) => t.id === id);
+                const curated = CURATED_LOOKS.find((l) => l.id === turn?.curatedLookId);
+                if (curated) {
+                  commitOutfit(curated.outfit);
+                  setModelId(curated.modelId);
+                }
+              }}
+            />
+          )}
+
+          {mirrorMode === 'fit3d' && (
             <Runway3DView
               ref={runwayRef}
-              config={avatar3D}
               morphs={morphs}
-              wornItems={wornItems}
-              onChangeConfig={(patch) =>
-                setAvatar3D((prev) => ({ ...prev, ...patch }))
+              bodyProfile={bodyProfile}
+              lighting={avatar3D.lighting}
+              onChangeLighting={(lighting) =>
+                setAvatar3D((prev) => ({ ...prev, lighting }))
               }
             />
           )}
@@ -729,16 +810,32 @@ export default function App() {
             <CompareMirror
               model={currentModel}
               scene={currentScene}
-              outfitA={compareBaseline}
+              outfitA={compareBaseline.outfit}
               outfitB={outfit}
+              photoUrlA={compareBaseline.photoUrl}
+              photoUrlB={matchedPhotorealisticLook?.photorealisticUrl ?? null}
+              labelA={compareBaseline.label}
+              labelB={
+                matchedPhotorealisticLook
+                  ? `方案 B · ${matchedPhotorealisticLook.name.split(' · ')[0]}`
+                  : '方案 B · 当前自由搭配'
+              }
               wardrobeMap={wardrobeMap}
               onLockCurrentAsA={() => {
-                setCompareBaseline(outfit);
-                showToast('已将当前穿搭锁定为「方案 A 基准」');
+                setCompareBaseline({
+                  outfit,
+                  modelId,
+                  label: matchedPhotorealisticLook
+                    ? `方案 A · ${matchedPhotorealisticLook.name.split(' · ')[0]}`
+                    : '方案 A · 已锁定搭配',
+                  photoUrl: matchedPhotorealisticLook?.photorealisticUrl ?? null,
+                });
+                showToast('已将当前方案锁定为「基准 A」');
               }}
               onAdoptA={() => {
-                commitOutfit(compareBaseline);
-                showToast('已切换采用「方案 A」穿搭');
+                commitOutfit(compareBaseline.outfit);
+                setModelId(compareBaseline.modelId);
+                showToast('已切换采用「方案 A」');
               }}
             />
           )}
@@ -755,7 +852,7 @@ export default function App() {
 
           {/* Automated Pitch Tour Floating Caption */}
           {pitchActive && pitchCaption && (
-            <div className="absolute top-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full bg-[#181614]/90 px-5 py-2.5 text-xs font-medium text-[#F7F4EF] shadow-2xl backdrop-blur-md border border-[#D6B485]/40">
+            <div className="absolute top-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[#D6B485]/40 bg-[#181614]/92 px-5 py-2.5 text-xs font-medium text-[#F7F4EF] shadow-2xl backdrop-blur-md">
               <span className="h-2 w-2 animate-pulse rounded-full bg-[#C4654A]" />
               <span>{pitchCaption}</span>
               <button
@@ -776,8 +873,8 @@ export default function App() {
           )}
         </section>
 
-        {/* Right Styling, Sizing & Lookbook Panel (Desktop permanent) */}
-        <div className="hidden h-full w-76 shrink-0 lg:block xl:w-84">
+        {/* Right Styling, Sizing & Lookbook Panel */}
+        <div className="hidden h-full w-72 shrink-0 lg:block xl:w-80">
           <StylingPanel
             harmony={harmony}
             wornItems={wornItems}
@@ -796,7 +893,7 @@ export default function App() {
         </div>
       </main>
 
-      {/* Mobile Bottom Sheet Navigation (visible < lg) */}
+      {/* Mobile Bottom Navigation */}
       <div className="z-30 flex shrink-0 items-center justify-around border-t border-[#E6E0D6] bg-white px-3 py-2 lg:hidden">
         <button
           type="button"

@@ -68,6 +68,28 @@
   animation: atelier-breathe 4.2s ease-in-out infinite;
 }
 
+/* Luxury AI neural fabric scan line reveal */
+@keyframes atelier-scan {
+  0% {
+    top: 0%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+.animate-ai-scan {
+  animation: atelier-scan 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* Glass pill styling */
 .glass-pill {
   background: rgba(255, 255, 255, 0.82);

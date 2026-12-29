@@ -36,7 +36,7 @@ export type StyleTag =
 
 export type SeasonTag = '四季' | '春夏' | '秋冬';
 
-export type MirrorMode = 'editorial' | 'runway3d' | 'compare' | 'flatlay';
+export type MirrorMode = 'editorial' | 'turntable360' | 'fit3d' | 'compare' | 'flatlay';
 
 export type ModelPresetId = 'female' | 'male' | 'stylized';
 
@@ -116,6 +116,8 @@ export interface SavedLook {
   modelId: ModelPresetId;
   sceneId: ScenePresetId;
   thumbnailUrl?: string;
+  /** Optional Flow-generated photorealistic studio render of this exact outfit */
+  photorealisticUrl?: string;
   createdAt: number;
   isCurated?: boolean;
 }
@@ -198,7 +200,7 @@ export const DEFAULT_AVATAR_3D: Avatar3DConfig = {
   skinTone: '#F2CBB8',
   hairColor: '#2E221B',
   hairStyle: 'bob',
-  lighting: 'daylight',
+  lighting: 'spotlight',
   pose: 'idle',
 };
 

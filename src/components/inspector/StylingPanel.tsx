@@ -460,21 +460,28 @@ export function StylingPanel({
             {/* Curated Editorial Presets */}
             <div className="space-y-2">
               <p className="text-[11px] font-semibold tracking-wider text-[#847D74] uppercase">
-                编辑精选示范 Lookbook
+                AI 实拍精选 Lookbook ({curatedLooks.length})
               </p>
               {curatedLooks.map((look) => (
                 <button
                   key={look.id}
                   type="button"
                   onClick={() => onApplyLook(look)}
-                  className="flex w-full items-center justify-between rounded-2xl border border-[#EAE4DA] bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-[#B08A5A] hover:shadow-xs"
+                  className="flex w-full items-center gap-3 rounded-2xl border border-[#EAE4DA] bg-white p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[#B08A5A] hover:shadow-xs"
                 >
-                  <div>
-                    <p className="text-xs font-semibold text-[#181614]">{look.name}</p>
-                    <p className="mt-0.5 text-[10px] text-[#847D74]">{look.occasion}</p>
+                  {look.photorealisticUrl && (
+                    <img
+                      src={look.photorealisticUrl}
+                      alt={look.name}
+                      className="h-14 w-11 shrink-0 rounded-xl object-cover object-top ring-1 ring-black/8"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-[#181614]">{look.name}</p>
+                    <p className="mt-0.5 truncate text-[10px] text-[#847D74]">{look.occasion}</p>
                   </div>
-                  <span className="rounded-full bg-[#F3EFE8] px-2.5 py-1 text-[10px] font-semibold text-[#B08A5A]">
-                    试穿
+                  <span className="shrink-0 rounded-full bg-[#F3EFE8] px-2.5 py-1 text-[10px] font-semibold text-[#B08A5A]">
+                    实拍试穿
                   </span>
                 </button>
               ))}

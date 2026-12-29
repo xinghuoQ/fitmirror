@@ -2,74 +2,56 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { AvatarMorphScales } from '@/core/sizeEngine';
-import type {
-  Avatar3DConfig,
-  GarmentCategory,
-  GarmentItem,
-  LightingPresetId,
-  RunwayPoseId,
-} from '@/types/wardrobe';
-import { buildSculptedAvatar, type AvatarRig } from './AvatarBuilder';
-import { createGarmentMeshController, type GarmentMeshController } from './GarmentMeshes';
+import type { LightingPresetId } from '@/types/wardrobe';
+import {
+  createParametricMannequin,
+  type FitHeatmapState,
+  type ParametricMannequinRig,
+} from './ParametricMannequin';
 
-export type CameraPresetId = 'full' | 'upper' | 'shoes' | 'back';
+export type CameraPresetId = 'full' | 'chest' | 'waist' | 'back';
 
-interface LightingSpec {
+interface StudioTheme {
   bg: number;
   floor: number;
   keyColor: number;
   keyIntensity: number;
-  fillColor: number;
-  fillIntensity: number;
   rimColor: number;
   rimIntensity: number;
-  ambientIntensity: number;
 }
 
-const LIGHTING_PRESETS: Record<LightingPresetId, LightingSpec> = {
+const STUDIO_THEMES: Record<LightingPresetId, StudioTheme> = {
+  spotlight: {
+    bg: 0x151311,
+    floor: 0x221f1c,
+    keyColor: 0xfff3df,
+    keyIntensity: 3.1,
+    rimColor: 0xd8b276,
+    rimIntensity: 2.5,
+  },
   daylight: {
     bg: 0xf4f0e8,
     floor: 0xe6dfd3,
     keyColor: 0xfffaf2,
-    keyIntensity: 2.6,
-    fillColor: 0xdfe9f5,
-    fillIntensity: 1.1,
+    keyIntensity: 2.5,
     rimColor: 0xffffff,
-    rimIntensity: 1.4,
-    ambientIntensity: 0.85,
+    rimIntensity: 1.5,
   },
   golden: {
-    bg: 0xf3e5d5,
-    floor: 0xe0cbb5,
-    keyColor: 0xffd2a1,
-    keyIntensity: 3.0,
-    fillColor: 0xffe4cc,
-    fillIntensity: 1.0,
-    rimColor: 0xffbe7b,
-    rimIntensity: 1.7,
-    ambientIntensity: 0.75,
-  },
-  spotlight: {
-    bg: 0x171514,
-    floor: 0x24211f,
-    keyColor: 0xfff4e0,
-    keyIntensity: 3.6,
-    fillColor: 0x6f7ea3,
-    fillIntensity: 0.75,
-    rimColor: 0xe5c185,
-    rimIntensity: 2.4,
-    ambientIntensity: 0.45,
+    bg: 0xefe3d4,
+    floor: 0xdecbb4,
+    keyColor: 0xffd09c,
+    keyIntensity: 2.8,
+    rimColor: 0xffb970,
+    rimIntensity: 1.9,
   },
   editorial: {
-    bg: 0xeaecef,
-    floor: 0xd9dde2,
-    keyColor: 0xffffff,
-    keyIntensity: 2.8,
-    fillColor: 0xdbe5f0,
-    fillIntensity: 1.25,
-    rimColor: 0xf5f8fc,
-    rimIntensity: 1.6,
-    ambientIntensity: 0.9,
+    bg: 0x1e2229,
+    floor: 0x292f38,
+    keyColor: 0xf3f7ff,
+    keyIntensity: 2.9,
+    rimColor: 0x7cb3f5,
+    rimIntensity: 2.1,
   },
 };
 
@@ -77,10 +59,10 @@ const CAMERA_PRESETS: Record<
   CameraPresetId,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  full: { pos: [0, 1.05, 3.88], target: [0, 0.86, 0] },
-  upper: { pos: [0, 1.42, 1.75], target: [0, 1.32, 0] },
-  shoes: { pos: [0.65, 0.32, 1.45], target: [0, 0.22, 0] },
-  back: { pos: [0, 1.05, -3.82], target: [0, 0.86, 0] },
+  full: { pos: [0.35, 1.12, 3.25], target: [0, 0.96, 0] },
+  chest: { pos: [0.18, 1.38, 1.62], target: [0, 1.32, 0] },
+  waist: { pos: [0.22, 1.04, 1.65], target: [0, 1.02, 0] },
+  back: { pos: [-0.35, 1.12, -3.2], target: [0, 0.96, 0] },
 };
 
 export class RunwayScene {
@@ -91,36 +73,26 @@ export class RunwayScene {
   private controls: OrbitControls;
   private pmrem: THREE.PMREMGenerator;
   private envRT: THREE.WebGLRenderTarget;
-  private rig: AvatarRig;
-  private garments: GarmentMeshController;
+  private mannequin: ParametricMannequinRig;
   private keyLight: THREE.DirectionalLight;
-  private fillLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
-  private ambientLight: THREE.AmbientLight;
   private plinthMat: THREE.MeshStandardMaterial;
 
   private clock = new THREE.Clock();
   private rafId = 0;
-  private pose: RunwayPoseId;
   private elapsed = 0;
-  private blinkTimer = 0;
-  private blinkActive = false;
-  private blinkProgress = 0;
+  private autoSpin = true;
   private desiredCamPos: THREE.Vector3 | null = null;
   private desiredTarget: THREE.Vector3 | null = null;
   private resizeObserver: ResizeObserver;
-  private currentItems: Partial<Record<GarmentCategory, GarmentItem | null>> = {};
-  private currentMorphs: AvatarMorphScales;
 
   constructor(
     container: HTMLElement,
-    config: Avatar3DConfig,
-    morphs: AvatarMorphScales
+    morphs: AvatarMorphScales,
+    visualState: FitHeatmapState,
+    lighting: LightingPresetId
   ) {
     this.container = container;
-    this.pose = config.pose;
-    this.currentMorphs = morphs;
-
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 320);
 
@@ -142,18 +114,18 @@ export class RunwayScene {
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = 0.72;
 
-    this.camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 30);
-    this.camera.position.set(0, 1.05, 3.88);
+    this.camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 30);
+    this.camera.position.set(...CAMERA_PRESETS.full.pos);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.set(0, 0.86, 0);
+    this.controls.target.set(...CAMERA_PRESETS.full.target);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.07;
     this.controls.enablePan = false;
-    this.controls.minDistance = 1.25;
-    this.controls.maxDistance = 5.2;
+    this.controls.minDistance = 1.15;
+    this.controls.maxDistance = 4.8;
     this.controls.minPolarAngle = 0.35;
     this.controls.maxPolarAngle = Math.PI * 0.62;
     this.controls.addEventListener('start', () => {
@@ -161,87 +133,68 @@ export class RunwayScene {
       this.desiredTarget = null;
     });
 
-    // Studio lights
-    this.ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
-    this.scene.add(this.ambientLight);
+    this.scene.add(new THREE.AmbientLight(0xffffff, 0.55));
 
-    this.keyLight = new THREE.DirectionalLight(0xfffaf2, 2.6);
-    this.keyLight.position.set(2.4, 4.2, 3.4);
+    this.keyLight = new THREE.DirectionalLight(0xfff3df, 3.1);
+    this.keyLight.position.set(2.4, 4.0, 3.0);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(1024, 1024);
-    this.keyLight.shadow.camera.near = 0.5;
-    this.keyLight.shadow.camera.far = 12;
-    this.keyLight.shadow.bias = -0.0004;
+    this.keyLight.shadow.bias = -0.0003;
     this.scene.add(this.keyLight);
 
-    this.fillLight = new THREE.DirectionalLight(0xdfe9f5, 1.1);
-    this.fillLight.position.set(-2.4, 1.8, 1.5);
-    this.scene.add(this.fillLight);
-
-    this.rimLight = new THREE.DirectionalLight(0xffffff, 1.4);
-    this.rimLight.position.set(0, 2.6, -3.0);
+    this.rimLight = new THREE.DirectionalLight(0xd8b276, 2.5);
+    this.rimLight.position.set(-2.2, 2.6, -2.8);
     this.scene.add(this.rimLight);
 
-    // Runway Plinth & Brass Ring
+    // Architectural studio pedestal with concentric brass calibration rings
     this.plinthMat = new THREE.MeshStandardMaterial({
-      color: 0xe6dfd3,
-      roughness: 0.42,
-      metalness: 0.08,
+      color: 0x221f1c,
+      roughness: 0.35,
+      metalness: 0.15,
     });
     const plinth = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.78, 0.84, 0.07, 48),
+      new THREE.CylinderGeometry(0.76, 0.82, 0.06, 64),
       this.plinthMat
     );
-    plinth.position.y = -0.035;
+    plinth.position.y = -0.03;
     plinth.receiveShadow = true;
     this.scene.add(plinth);
 
-    const brassRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.79, 0.008, 12, 64),
-      new THREE.MeshStandardMaterial({
-        color: 0xc5a269,
-        roughness: 0.25,
-        metalness: 0.85,
-      })
-    );
-    brassRing.rotation.x = Math.PI / 2;
-    brassRing.position.y = 0.002;
-    this.scene.add(brassRing);
+    const brassRingMat = new THREE.MeshStandardMaterial({
+      color: 0xc8a46b,
+      roughness: 0.22,
+      metalness: 0.88,
+    });
+    [0.77, 0.52].forEach((r) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.005, 12, 72), brassRingMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.003;
+      this.scene.add(ring);
+    });
 
-    // Build sculpted avatar & garments
-    this.rig = buildSculptedAvatar(
-      config.skinTone,
-      config.hairColor,
-      config.hairStyle,
-      morphs
-    );
-    this.scene.add(this.rig.root);
-    this.garments = createGarmentMeshController(this.rig);
+    this.mannequin = createParametricMannequin(morphs, visualState);
+    this.scene.add(this.mannequin.root);
 
-    this.setLighting(config.lighting);
+    this.setLighting(lighting);
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
-
     this.animate();
   }
 
   public setLighting(preset: LightingPresetId) {
-    const spec = LIGHTING_PRESETS[preset];
-    this.scene.background = new THREE.Color(spec.bg);
-    this.scene.fog = new THREE.Fog(spec.bg, 5.5, 13);
-    this.plinthMat.color.setHex(spec.floor);
-    this.keyLight.color.setHex(spec.keyColor);
-    this.keyLight.intensity = spec.keyIntensity;
-    this.fillLight.color.setHex(spec.fillColor);
-    this.fillLight.intensity = spec.fillIntensity;
-    this.rimLight.color.setHex(spec.rimColor);
-    this.rimLight.intensity = spec.rimIntensity;
-    this.ambientLight.intensity = spec.ambientIntensity;
+    const theme = STUDIO_THEMES[preset];
+    this.scene.background = new THREE.Color(theme.bg);
+    this.scene.fog = new THREE.Fog(theme.bg, 5.2, 12);
+    this.plinthMat.color.setHex(theme.floor);
+    this.keyLight.color.setHex(theme.keyColor);
+    this.keyLight.intensity = theme.keyIntensity;
+    this.rimLight.color.setHex(theme.rimColor);
+    this.rimLight.intensity = theme.rimIntensity;
   }
 
-  public setPose(pose: RunwayPoseId) {
-    this.pose = pose;
+  public setAutoSpin(enabled: boolean) {
+    this.autoSpin = enabled;
   }
 
   public setCameraPreset(preset: CameraPresetId) {
@@ -250,36 +203,12 @@ export class RunwayScene {
     this.desiredTarget = new THREE.Vector3(...spec.target);
   }
 
-  public updateAvatarAppearance(config: Avatar3DConfig) {
-    this.rig.setSkinTone(config.skinTone);
-    this.rig.setHairStyle(config.hairStyle, config.hairColor);
-    this.setLighting(config.lighting);
-    this.setPose(config.pose);
-  }
-
   public updateMorphs(morphs: AvatarMorphScales) {
-    this.currentMorphs = morphs;
-    this.rig.applyMorphs(morphs);
-    this.garments.updateMorphs(morphs, this.currentItems);
+    this.mannequin.applyMorphs(morphs);
   }
 
-  public syncOutfit(items: Partial<Record<GarmentCategory, GarmentItem | null>>) {
-    const categories: GarmentCategory[] = [
-      'hat',
-      'outerwear',
-      'top',
-      'bottom',
-      'shoes',
-      'accessory',
-    ];
-    for (const cat of categories) {
-      const next = items[cat] ?? null;
-      const prev = this.currentItems[cat] ?? null;
-      if (next?.id !== prev?.id || next?.imageUrl !== prev?.imageUrl) {
-        this.currentItems[cat] = next;
-        this.garments.applyItem(next, cat, this.currentMorphs);
-      }
-    }
+  public updateVisualState(state: FitHeatmapState) {
+    this.mannequin.applyVisualState(state);
   }
 
   public captureSnapshot(): string {
@@ -295,85 +224,22 @@ export class RunwayScene {
     this.renderer.setSize(width, height);
   }
 
-  private updateAnimation(dt: number) {
+  private animate = () => {
+    this.rafId = requestAnimationFrame(this.animate);
+    const dt = Math.min(this.clock.getDelta(), 0.08);
     this.elapsed += dt;
 
-    // Gentle breathing
-    const breath = 1 + Math.sin(this.elapsed * 2.1) * 0.01;
-    this.rig.breathGroup.scale.set(breath, 1 + Math.sin(this.elapsed * 2.1) * 0.006, breath);
+    this.mannequin.updateAnimation(this.elapsed, this.autoSpin, dt);
 
-    // Pose-driven motion
-    if (this.pose === 'turntable') {
-      this.rig.root.rotation.y += dt * 0.55;
-      this.rig.swayGroup.rotation.z = THREE.MathUtils.lerp(this.rig.swayGroup.rotation.z, 0, 0.1);
-      this.rig.leftArmPivot.rotation.z = THREE.MathUtils.lerp(this.rig.leftArmPivot.rotation.z, -0.11, 0.1);
-      this.rig.rightArmPivot.rotation.z = THREE.MathUtils.lerp(this.rig.rightArmPivot.rotation.z, 0.11, 0.1);
-      this.rig.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.rig.leftLegPivot.rotation.x, 0, 0.1);
-      this.rig.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rig.rightLegPivot.rotation.x, 0, 0.1);
-    } else if (this.pose === 'runway') {
-      const stride = Math.sin(this.elapsed * 4.2);
-      this.rig.leftLegPivot.rotation.x = stride * 0.24;
-      this.rig.rightLegPivot.rotation.x = -stride * 0.24;
-      this.rig.leftArmPivot.rotation.x = -stride * 0.18;
-      this.rig.rightArmPivot.rotation.x = stride * 0.18;
-      this.rig.swayGroup.rotation.z = stride * 0.032;
-      this.rig.headGroup.rotation.y = Math.sin(this.elapsed * 1.4) * 0.08;
-    } else if (this.pose === 'chic') {
-      this.rig.swayGroup.rotation.z = THREE.MathUtils.lerp(this.rig.swayGroup.rotation.z, 0.055, 0.08);
-      this.rig.leftArmPivot.rotation.z = THREE.MathUtils.lerp(this.rig.leftArmPivot.rotation.z, -0.34, 0.08);
-      this.rig.rightArmPivot.rotation.z = THREE.MathUtils.lerp(this.rig.rightArmPivot.rotation.z, 0.14, 0.08);
-      this.rig.headGroup.rotation.z = THREE.MathUtils.lerp(this.rig.headGroup.rotation.z, -0.07, 0.08);
-      this.rig.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.rig.leftLegPivot.rotation.x, 0.08, 0.08);
-      this.rig.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rig.rightLegPivot.rotation.x, -0.05, 0.08);
-    } else {
-      // Natural editorial idle
-      this.rig.swayGroup.rotation.z = Math.sin(this.elapsed * 1.05) * 0.018;
-      this.rig.headGroup.rotation.y = Math.sin(this.elapsed * 0.7) * 0.05;
-      this.rig.headGroup.rotation.z = THREE.MathUtils.lerp(this.rig.headGroup.rotation.z, 0, 0.08);
-      this.rig.leftArmPivot.rotation.z = THREE.MathUtils.lerp(this.rig.leftArmPivot.rotation.z, -0.11, 0.08);
-      this.rig.rightArmPivot.rotation.z = THREE.MathUtils.lerp(this.rig.rightArmPivot.rotation.z, 0.11, 0.08);
-      this.rig.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.rig.leftArmPivot.rotation.x, 0, 0.08);
-      this.rig.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rig.rightArmPivot.rotation.x, 0, 0.08);
-      this.rig.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.rig.leftLegPivot.rotation.x, 0, 0.08);
-      this.rig.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rig.rightLegPivot.rotation.x, 0, 0.08);
-    }
-
-    // Natural blinking
-    if (!this.blinkActive) {
-      this.blinkTimer += dt;
-      if (this.blinkTimer > 3.2) {
-        this.blinkActive = true;
-        this.blinkTimer = 0;
-        this.blinkProgress = 0;
-      }
-    } else {
-      this.blinkProgress += dt / 0.14;
-      if (this.blinkProgress >= 1) {
-        this.rig.eyeGroup.scale.y = 1;
-        this.blinkActive = false;
-      } else {
-        const y = this.blinkProgress < 0.5
-          ? 1 - this.blinkProgress * 2
-          : (this.blinkProgress - 0.5) * 2;
-        this.rig.eyeGroup.scale.y = Math.max(0.06, y);
-      }
-    }
-
-    // Smooth camera preset transitions
     if (this.desiredCamPos && this.desiredTarget) {
       this.camera.position.lerp(this.desiredCamPos, 0.1);
       this.controls.target.lerp(this.desiredTarget, 0.1);
-      if (this.camera.position.distanceTo(this.desiredCamPos) < 0.02) {
+      if (this.camera.position.distanceTo(this.desiredCamPos) < 0.015) {
         this.desiredCamPos = null;
         this.desiredTarget = null;
       }
     }
-  }
 
-  private animate = () => {
-    this.rafId = requestAnimationFrame(this.animate);
-    const dt = Math.min(this.clock.getDelta(), 0.08);
-    this.updateAnimation(dt);
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   };
@@ -381,7 +247,7 @@ export class RunwayScene {
   public dispose() {
     cancelAnimationFrame(this.rafId);
     this.resizeObserver.disconnect();
-    this.garments.dispose();
+    this.mannequin.dispose();
     this.controls.dispose();
     this.envRT.dispose();
     this.pmrem.dispose();
