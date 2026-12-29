@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { SplatCloudData, SplatSourceFormat } from '@/core/splatParser';
+import { disposeObject3D, recordCanvasWebM } from './webglUtils';
 
 export type SplatRenderMode = 'splat' | 'points' | 'depth';
 export type SplatCameraPreset = 'front' | 'closeup' | 'side' | 'back';
@@ -448,36 +449,7 @@ export class GaussianSplatEngine {
   }
 
   public recordClip(durationMs = 5000): Promise<Blob> {
-    return new Promise((resolve, reject) => {
-      if (typeof MediaRecorder === 'undefined' || !this.renderer.domElement.captureStream) {
-        reject(new Error('当前浏览器不支持 WebGL 视频录制'));
-        return;
-      }
-      const stream = this.renderer.domElement.captureStream(30);
-      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-        ? 'video/webm;codecs=vp9'
-        : 'video/webm';
-      const chunks: BlobPart[] = [];
-      const recorder = new MediaRecorder(stream, {
-        mimeType,
-        videoBitsPerSecond: 4_500_000,
-      });
-      recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) chunks.push(ev.data);
-      };
-      recorder.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        resolve(new Blob(chunks, { type: mimeType }));
-      };
-      recorder.onerror = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        reject(new Error('录制失败'));
-      };
-      recorder.start(200);
-      window.setTimeout(() => {
-        if (recorder.state === 'recording') recorder.stop();
-      }, durationMs);
-    });
+    return recordCanvasWebM(this.renderer.domElement, durationMs, 4_500_000);
   }
 
   private forceSort() {
@@ -680,6 +652,7 @@ export class GaussianSplatEngine {
     cancelAnimationFrame(this.rafId);
     this.resizeObserver.disconnect();
     this.disposeSplatMesh();
+    disposeObject3D(this.plinthGroup);
     this.controls.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
