@@ -44,7 +44,7 @@
 | --- | --- |
 | 浏览示例造型、360° 环视、拖入本地 `.ply`/`.splat`、激光量体、色彩诊断、导出海报 | 全部在当前浏览器本地计算与渲染，不上传任何文件。 |
 | 上传个人衣服与全身模特照、批量去背、保存造型本与试衣架 | 在本机 Canvas 完成去背并写入浏览器 IndexedDB，图片不离开本机。 |
-| 主动连接自建 Colab 节点执行 CatVTON 试穿或 3DGS 重建 | 仅在用户主动填写节点地址并点击生成后，将当前选中的模特图与单品图发送至用户自己运行的 Colab 实例（`colab/server.py`），本应用本身不托管或留存任何图片。 |
+| 主动连接外部算力节点执行试穿或 3DGS 重建 | 仅在用户主动填写 Colab 或自托管 HTTP v1 地址并点击生成后，向目标节点发送当前选中的图片；可选 Bearer Token 仅存于当前浏览器会话内存，绝不写入本地存储或 JSON 备份。 |
 | 导出与导入 JSON 备份 | 包含自传单品、保存造型、自传模特、试衣架清单、当前搭配与 3D 灯光配置，不包含外部节点地址或凭证。 |
 
 **体验建议**　初次浏览可直接使用内置示例造型。共用设备上的其他使用者可能看到本机浏览器缓存的自传照片，使用完毕后可手动删除或清理站点数据。
@@ -69,12 +69,12 @@ flowchart LR
 | 设计问题 | 实现 |
 | --- | --- |
 | 如何在普通浏览器里零插件渲染 3DGS？ | [3DGS 解析器](./src/core/splatParser.ts)支持标准二进制/ASCII `.ply` 与 32 字节 `.splat` 双向编解码；[高斯泼溅引擎](./src/engine3d/GaussianSplatEngine.ts)在 GLSL 中完成 Zwicker EWA 协方差投影，并用 4096 桶计数排序实时做深度排序，无需 `SharedArrayBuffer`。 |
-| 为什么引入 Three.js 不会拖慢首屏？ | [主应用入口](./src/App.tsx)对[3D 视图容器](./src/components/mirror/Runway3DView.tsx)（含 `three.js`）及全部 8 个弹窗做 `React.lazy` 按需拆包，首屏仅加载约 107 KB（gzip）核心脚本；切换视图时由 [WebGL 清理工具](./src/engine3d/webglUtils.ts)递归释放 Geometry、Material 与 Texture 显存。 |
+| 为什么引入 Three.js 不会拖慢首屏？ | [主应用入口](./src/App.tsx)对[3D 视图容器](./src/components/mirror/Runway3DView.tsx)（含 `three.js`）及全部 8 个弹窗做 `React.lazy` 按需拆包，首屏仅加载约 112 KB（gzip）核心脚本；切换视图时由 [WebGL 清理工具](./src/engine3d/webglUtils.ts)递归释放 Geometry、Material 与 Texture 显存。 |
 | 自传几十件衣服怎么自动去背并组套？ | [去背引擎](./src/core/backgroundRemoval.ts)在端侧通过 CIE-Lab 边缘泛洪与羽化去除背景；[批量组套引擎](./src/core/batchOutfitEngine.ts)结合[色彩和谐度分析](./src/core/colorHarmony.ts)筛选高协调度搭配。 |
 | 尺码推荐与本地衣橱数据怎么维护？ | [尺码引擎](./src/core/sizeEngine.ts)依据身高体重与三围计算各部位松紧状态与 3D 雕塑形变；[工作区状态 Hook](./src/hooks/useWardrobeWorkspace.ts)与[搭配/备份引擎](./src/core/outfitEngine.ts)管理撤销重做历史与严格校验的 JSON 备份。 |
-| 如何零 API 费用接入开源 AI 试穿与重建？ | [Colab 客户端](./src/core/colabComputeClient.ts)对接 [colab/](./colab/README.md) 中的免费 T4 Notebook，在单卡 16GB 显存下互斥调度 `BiRefNet + CatVTON (FP16)` 与 `LGM` / `gsplat`。 |
+| 如何接入开源 Colab T4 或自托管推理与目录扩展？ | 基于 Open-Core 架构提供 [Compute Protocol v1](./src/core/computeProtocol.ts)、[Catalog Manifest v1](./src/core/catalogAdapter.ts) 与不可变 [扩展注册表](./src/core/extensionRegistry.ts)，内置免费 T4 适配器（`colab/`）与标准 HTTP v1 网关，可在顶部「算力扩展」接入舱直接切换与导入目录。 |
 
-更多模块划分与数据流见 [架构说明](./docs/ARCHITECTURE.md)。
+更多模块划分与扩展协议见 [架构说明](./docs/ARCHITECTURE.md) 与 [Open-Core 扩展接口规范](./docs/OPEN_CORE_EXTENSIONS.md)。
 
 <details>
 <summary><strong>查看工程验证记录与已知局限</strong></summary>
@@ -82,8 +82,8 @@ flowchart LR
 | 检查 | 当前记录 | 覆盖范围 |
 | --- | --- | --- |
 | `npm run typecheck` | 通过（0 报错） | TypeScript 严格模式（`strict`、`noUnusedLocals`、`noUncheckedIndexedAccess`） |
-| `npm run test:coverage` | 45 / 45 通过 | `src/core/` 全部 9 个纯函数引擎，行覆盖率 89.5%，分支覆盖率 78.5% |
-| `npm run build` | 通过 | 主入口 `352.6 kB`（gzip `107.1 kB`），`three.js`（`539.4 kB`）与 8 个弹窗按需懒加载 |
+| `npm run test:coverage` | 59 / 59 通过 | `src/core/` 全部 12 个纯函数与协议引擎，行覆盖率 91.9%，分支覆盖率 81.8% |
+| `npm run build` | 通过 | 主入口 `366.6 kB`（gzip `111.9 kB`），`three.js`（`539.4 kB`）与 8 个弹窗按需懒加载 |
 
 **已知局限**
 - 内置 6 套精选造型采用预渲染 360° 实拍视频；用户自传的任意新衣服在纯本地模式下通过 2.5D 分层叠穿实时预览，如需真实褶皱与手臂遮挡融合，需要自行启动 `colab/` 中的 CatVTON 服务。
