@@ -36,7 +36,7 @@ export type StyleTag =
 
 export type SeasonTag = '四季' | '春夏' | '秋冬';
 
-export type MirrorMode = 'editorial' | 'runway3d' | 'flatlay';
+export type MirrorMode = 'editorial' | 'runway3d' | 'compare' | 'flatlay';
 
 export type ModelPresetId = 'female' | 'male' | 'stylized';
 
@@ -80,6 +80,21 @@ export interface GarmentItem {
   createdAt: number;
   /** Default anchor tuning per model preset when first worn */
   defaultFit?: Partial<FitTransform>;
+  /** Commercial SKU metadata for retail & proposal showcases */
+  sku?: string;
+  brand?: string;
+  priceCny?: number;
+  fabric?: string;
+}
+
+export interface TryOnTelemetry {
+  tryOnEvents: number;
+  modeSwitches: number;
+  looksSaved: number;
+  postersExported: number;
+  customUploads: number;
+  categoryHits: Record<GarmentCategory, number>;
+  sessionStartedAt: number;
 }
 
 export type OutfitSlots = Record<GarmentCategory, string | null>;
