@@ -1,50 +1,36 @@
-# FitMirror Atelier — 智慧虚拟试衣间平台 (Flagship V6.0)
+# FitMirror Atelier — 智慧虚拟试衣间 & 3DGS 实景工作室 (V7.0 · 路线 B 进阶版)
 
-> **集「6/6 全系列 AI 360° 手拖动态环视与模特走秀 · 3D 真人骨骼着装秀场 + 全息激光量体扫描 + 5s 秀场视频录制 · 专属全身模特照上传与试衣衣架 · 海量自有衣物批量抠图组套 · 暗夜画廊/高定象牙双主题 · 4K 大屏投影演示模式」于一体的商业立项/招标级旗舰智慧试衣间。**
+> **集「WebGL 实时 3DGS 高斯泼溅引擎（支持拖入本地 `.ply`/`.splat`）· 零成本开源 Colab T4 算力后端（BiRefNet + CatVTON + LGM / gsplat）· 6/6 全系列 AI 360° 动态试衣镜 · 3D 激光量体扫描 · 专属全身模特照上传与海量衣物批量组套 · 4K 大屏投影模式」于一体的商业立项与招标级平台。**
 
 🌐 **在线体验**：[https://xinghuoq.github.io/fitmirror/](https://xinghuoq.github.io/fitmirror/)
 
 ---
 
-## 核心亮点（Flagship V6.0 商业立项与招标旗舰版）
+## 核心技术路线（路线 B 全开源 · 零 API 成本）
 
-### 1. 奢华影棚级视觉与大屏路演体验
-- **双高定工作室主题**：默认「暗夜画廊 (Obsidian Atelier)」与一键切换「高定象牙 (Maison Ivory)」，配合实时跟随穿搭色卡流动的**动态氛围光晕 (Ambient Color Aura)**，彻底告别后台管理面板感。
-- **4K 大屏投影演示模式（快捷键 `F`）**：一键收起左右侧栏进入全屏沉浸镜面模式，专为招标评审会议室投影与线下智慧试衣镜终端打造。
+### 1. 真 3DGS 实景空间（WebGL EWA 实时渲染）
+- **标准格式原生支持**：无需安装客户端、无 SharedArrayBuffer 跨域报错，浏览器端直接拖入标准 Inria / `gsplat` / Nerfstudio / LGM 导出的 **`.ply`** 或 32 字节 **`.splat`** 即可 60fps 实时漫游。
+- **科研/工程级检视工具**：支持 **Zwicker EWA 高斯渲染 / 点云质心检视 / 深度热力场** 三模式切换、高斯核缩放、Alpha 裁切、Y 轴翻转（兼容 COLMAP/OpenCV 坐标系）、浏览器内一键压缩导出 `.splat`，以及一键录制 5s `.webm` 演示视频。
+- **自带 4 视角 3DGS 演示样例**：开箱即内置基于 4 视角实拍重建的 `demo-parisian.splat`（48,000 高斯球），零流量即时体验。
 
-### 2. 四重旗舰试穿工作台
-- **AI 360° 动态试衣镜（6/6 全系列实时旋转 + 真实动作）**：全部 6 套精选男女装造型均由 Google Flow 实拍生成并经高频关键帧 (`-g 4`) 编码，在主试衣镜中**左右手拖即可 60fps 丝滑 360° 实时环视**，支持一键切换「360° 拖拽旋转 / T台走秀·摆拍 / 2.5× 织物微距镜 / 自由叠穿层」，自由叠穿模式具备 2.5D 视差景深与影棚光影融合层。
-- **3D 骨骼着装秀场 & 激光量体扫描**：
-  - **着装秀场模式**：基于 Mixamo 骨骼 (`Xbot.glb`) 的实时 3D 织物 PBR 穿戴系统（支持斜纹丹宁 / 精纺羊毛 / 罗纹针织 / 小牛皮法线凹凸与光泽），点击左侧衣橱任意内置或自传衣服即刻穿戴在 3D 模特身上并随「T台漫步 / 优雅致意 / 环顾检视」动作自然摆动。
-  - **激光量体模式**：哑光白瓷 / 黑曜金属 / 香槟雕塑三维人台 + **动态垂直全息激光扫描平面** + 3D 投影悬浮 cm 围度标注（胸围 / 腰围 / 臀围）+ `XS–XXL` 松紧预警。
-  - **一键录制 5s 3D 秀场视频**：基于 `canvas.captureStream` + `MediaRecorder` 直接导出高清 `.webm` 走秀视频，可直接插入立项与招标 PPT。
-- **AB 实拍分屏对比镜**：锁定基准方案 A 后，交互式左右拖动香槟金中轴滑帘，在同一模特与同一影棚内无缝实拍对比两套造型。
-- **OOTD 平铺展板**：自动呈现高清单品卡片、提取色卡、面料工艺与智能尺码推荐清单。
+### 2. 零成本 Google Colab T4 开源算力后端（`colab/`）
+- **[FitMirror_Colab_T4_Backend.ipynb](./colab/FitMirror_Colab_T4_Backend.ipynb)**：一键在免费 Colab T4（16GB 显存）启动 `BiRefNet + CatVTON (FP16) + LGM 3DGS` FastAPI 服务 + 免费 `cloudflared` 公网 HTTPS 隧道，粘贴地址进网页顶部「**Colab 算力**」即可在浏览器中直接一键运行真 AI 换装与单图转 3DGS。
+- **[FitMirror_Video_to_3DGS_T4.ipynb](./colab/FitMirror_Video_to_3DGS_T4.ipynb)**：上传任意 360° 模特转身视频，2.5 分钟用开源 `gsplat` 训练真实 3DGS 并下载 `.splat` 拖入本平台。
+- **零本机流量**：所有模型权重均在 Google Colab 云端机房下载，不消耗本地流量。
 
-### 3. 海量自有衣物与专属模特拓展
-- **上传专属全身模特照**：支持上传本人或品牌自有模特的正面全身照，纯前端 CIE-Lab 自动去背并居中归一化至 3:4 试衣镜比例，持久化保存至本地 IndexedDB。
-- **批量导入与全自动抠图中心**：一次拖入 10–50 张自有衣服照片，自动识别品类与版型、并发去背裁切取色，一键全部入库并自动挂入「今日试衣架」。
-- **今日试衣架 (Fitting Rack) & 智能组套矩阵**：像线下试衣间一样将心仪单品挂入试衣架快速换装，或一键运算 Top 12 协调穿搭矩阵并开启「自动连穿走秀」。
-
-### 4. 三维量体尺码、色彩诊断与商业演示套件
-- **三维量体与智能尺码推荐**：身高/体重/胸腰臀围与版型偏好实时联动 3D 体型并输出 `XS–XXL` / `EU 35–46` 推荐尺码与部位松紧度。
-- **CIE-Lab 色彩和谐度诊断**：自动识别配色法则并输出 0–100 美学评分与专业建议；支持 1080×1440 高清方案海报导出。
-- **商业演示舱 & 一键自动路演**：内置试穿遥测、零售 ROI 估算看板、三阶段商业路线图与自动演示脚本，开箱即用于招标现场汇报。
+### 3. 四重旗舰工作台与双高定主题
+- **AI 360° 试衣镜**：全部 6 套精选男女装造型均支持左右手拖 360° 丝滑环视 + 真实走秀/摆拍视频 + 2.5× 织物微距 + CatVTON 实时融合 + 一键转 3DGS。
+- **3DGS & 激光量体**：一侧为真 WebGL 3DGS 空间，一侧为纯净的哑光白瓷/黑曜/香槟雕塑三维激光量体扫描仪（含垂直全息扫描面、悬浮 cm 围度标注与 `XS–XXL` 松紧预警）。
+- **AB 实拍对比镜 & OOTD 展板**：同模特中轴滑帘实拍对比、CIE-Lab 色彩诊断与 1080×1440 高清方案海报导出。
+- **海量衣橱与专属模特拓展**：支持上传本人/品牌全身模特照、批量拖入几十件衣服自动去背、今日试衣架快速混搭、Top 12 智能组套连穿走秀；支持暗夜画廊/高定象牙双主题与快捷键 `F` 4K 大屏投影模式。
 
 ---
 
 ## 立项与招标配套文档
-
-仓库 `docs/` 目录提供完整的正式立项与招投标支撑文档：
-- [docs/PROPOSAL.md](./docs/PROPOSAL.md) — **《FitMirror Atelier 智慧虚拟试衣间平台项目立项可行性方案书》**
-- [docs/RFP_TECH_SPEC.md](./docs/RFP_TECH_SPEC.md) — **《技术招标规格书 (RFP / SOW)》**
-- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — **《系统架构与前端图形引擎技术白皮书》**
-
----
-
-## 技术栈
-
-`Vite 6` · `React 19` · `TypeScript (Strict)` · `Tailwind CSS v4` · `Three.js (Rigged PBR + RoomEnvironment)` · `Canvas 2D (CIE-Lab Cutout & Poster Engine)` · `IndexedDB` · `Vitest (87%+ Core Coverage)` · `GitHub Actions Pages`
+- [docs/RFP_TECH_SPEC.md](./docs/RFP_TECH_SPEC.md) — **《技术招标规格书 (RFP / SOW · 含 4 条防“水货”强制验收红线)》**
+- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — **《系统架构与 3DGS / AI VTON 技术白皮书》**
+- [docs/PROPOSAL.md](./docs/PROPOSAL.md) — **《项目立项可行性方案书》**
+- [colab/README.md](./colab/README.md) — **《Colab T4 零成本开源部署指南》**
 
 ---
 
@@ -57,9 +43,3 @@ npm run typecheck
 npm run test:coverage
 npm run build
 ```
-
----
-
-## License
-
-MIT
