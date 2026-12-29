@@ -3,16 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { AvatarMorphScales, ZoneFitStatus } from '@/core/sizeEngine';
-import type { GarmentCategory, GarmentItem, LightingPresetId } from '@/types/wardrobe';
-import {
-  createBoneGarmentController,
-  type BoneGarmentController,
-} from './BoneGarmentRig';
+import type { LightingPresetId } from '@/types/wardrobe';
 
 export type Studio3DActionId = 'idle' | 'walk' | 'agree' | 'headShake';
 export type Studio3DCameraId = 'full' | 'upper' | 'lower' | 'back';
 export type SculptFinishId = 'porcelain' | 'obsidian' | 'champagne';
-export type Studio3DViewMode = 'dressed' | 'scan';
 
 export interface MeasurementCallout2D {
   id: 'chest' | 'waist' | 'hip';
@@ -24,7 +19,6 @@ export interface MeasurementCallout2D {
 }
 
 export interface Studio3DVisualOptions {
-  studioView: Studio3DViewMode;
   action: Studio3DActionId;
   lighting: LightingPresetId;
   sculptFinish: SculptFinishId;
@@ -44,8 +38,8 @@ interface StudioTheme {
   keyIntensity: number;
   rimColor: number;
   rimIntensity: number;
-  coneColor: number;
-  coneOpacity: number;
+  haloColor: number;
+  haloOpacity: number;
 }
 
 const STUDIO_THEMES: Record<LightingPresetId, StudioTheme> = {
@@ -56,8 +50,8 @@ const STUDIO_THEMES: Record<LightingPresetId, StudioTheme> = {
     keyIntensity: 1.95,
     rimColor: 0xd9b378,
     rimIntensity: 1.75,
-    coneColor: 0xd9b378,
-    coneOpacity: 0.28,
+    haloColor: 0xd9b378,
+    haloOpacity: 0.28,
   },
   daylight: {
     bg: 0xf2eee7,
@@ -66,8 +60,8 @@ const STUDIO_THEMES: Record<LightingPresetId, StudioTheme> = {
     keyIntensity: 1.75,
     rimColor: 0xffffff,
     rimIntensity: 1.05,
-    coneColor: 0xffffff,
-    coneOpacity: 0.12,
+    haloColor: 0xffffff,
+    haloOpacity: 0.12,
   },
   golden: {
     bg: 0xede0d0,
@@ -76,8 +70,8 @@ const STUDIO_THEMES: Record<LightingPresetId, StudioTheme> = {
     keyIntensity: 1.9,
     rimColor: 0xffba72,
     rimIntensity: 1.35,
-    coneColor: 0xffd49e,
-    coneOpacity: 0.2,
+    haloColor: 0xffd49e,
+    haloOpacity: 0.2,
   },
   editorial: {
     bg: 0x161a22,
@@ -86,8 +80,8 @@ const STUDIO_THEMES: Record<LightingPresetId, StudioTheme> = {
     keyIntensity: 1.95,
     rimColor: 0x7cb6f7,
     rimIntensity: 1.75,
-    coneColor: 0x7cb6f7,
-    coneOpacity: 0.26,
+    haloColor: 0x7cb6f7,
+    haloOpacity: 0.26,
   },
 };
 
@@ -164,6 +158,10 @@ function createHairlineRing(
   return new THREE.LineLoop(geo, mat);
 }
 
+/**
+ * Clean Architectural Sculpted 3D Laser Body-Scan Scene (Xbot.glb + Mixamo Skeletal Actions).
+ * Dedicated strictly to parametric sizing & biometric laser scanning — zero procedural primitive clothes.
+ */
 export class RiggedStudioScene {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
@@ -175,7 +173,7 @@ export class RiggedStudioScene {
   private keyLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
   private plinthMat: THREE.MeshPhysicalMaterial;
-  private spotlightConeMat: THREE.MeshBasicMaterial;
+  private backdropHaloMat: THREE.MeshBasicMaterial;
 
   private stageGroup = new THREE.Group();
   private guidesGroup = new THREE.Group();
@@ -188,8 +186,6 @@ export class RiggedStudioScene {
   private xbotCurrentAction: THREE.AnimationAction | null = null;
   private xbotBodyMats: THREE.MeshStandardMaterial[] = [];
   private xbotJointMats: THREE.MeshStandardMaterial[] = [];
-  private garmentRig: BoneGarmentController | null = null;
-  private pendingOutfit: Partial<Record<GarmentCategory, GarmentItem | null>> = {};
 
   private options: Studio3DVisualOptions;
   private morphs: AvatarMorphScales;
@@ -271,9 +267,8 @@ export class RiggedStudioScene {
     this.rimLight.position.set(-2.4, 2.6, -2.8);
     this.scene.add(this.rimLight);
 
-    // Subtle Atmospheric Studio Backdrop Halo (positioned cleanly behind model — never washes out textiles!)
     const haloTex = createStudioHaloTexture();
-    this.spotlightConeMat = new THREE.MeshBasicMaterial({
+    this.backdropHaloMat = new THREE.MeshBasicMaterial({
       color: 0xd9b378,
       map: haloTex,
       transparent: true,
@@ -283,12 +278,12 @@ export class RiggedStudioScene {
     });
     const backdropHalo = new THREE.Mesh(
       new THREE.PlaneGeometry(3.8, 3.8),
-      this.spotlightConeMat
+      this.backdropHaloMat
     );
     backdropHalo.position.set(0, 1.25, -1.75);
     this.scene.add(backdropHalo);
 
-    // Architectural Clearcoat Runway Plinth + Dual Champagne Brass Inlays
+    // Clearcoat Architectural Plinth + Dual Champagne Brass Rings
     this.plinthMat = new THREE.MeshPhysicalMaterial({
       color: 0x1f1c19,
       roughness: 0.28,
@@ -319,7 +314,7 @@ export class RiggedStudioScene {
       this.scene.add(ring);
     });
 
-    // Animated Vertical Holographic Body-Scan Laser Sweep Plane
+    // Animated Vertical Holographic Laser Body-Scan Plane
     const scanRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.46, 0.0045, 10, 72),
       new THREE.MeshBasicMaterial({
@@ -344,7 +339,6 @@ export class RiggedStudioScene {
     );
     scanDisc.rotation.x = -Math.PI / 2;
     this.laserSweepGroup.add(scanDisc);
-    this.laserSweepGroup.visible = options.studioView === 'scan';
 
     this.scene.add(this.stageGroup);
     this.stageGroup.add(this.guidesGroup);
@@ -394,12 +388,6 @@ export class RiggedStudioScene {
           this.xbotActions.set(name, this.xbotMixer.clipAction(clip));
         }
       }
-
-      // Attach calibrated bone-parented PBR couture garment rig
-      xbot.updateMatrixWorld(true);
-      this.garmentRig = createBoneGarmentController(xbot);
-      this.garmentRig.syncOutfit(this.pendingOutfit);
-      this.garmentRig.setVisible(this.options.studioView === 'dressed');
 
       this.applySculptFinish(this.options.sculptFinish);
       this.applyMorphs(this.morphs);
@@ -452,8 +440,7 @@ export class RiggedStudioScene {
       }
     }
 
-    const showRings = this.options.showLaserGuides && this.options.studioView === 'scan';
-    if (!showRings) return;
+    if (!this.options.showLaserGuides) return;
 
     const s = this.morphs.shoulderScale;
     const w = this.morphs.waistScale;
@@ -476,8 +463,8 @@ export class RiggedStudioScene {
     this.keyLight.intensity = theme.keyIntensity;
     this.rimLight.color.setHex(theme.rimColor);
     this.rimLight.intensity = theme.rimIntensity;
-    this.spotlightConeMat.color.setHex(theme.coneColor);
-    this.spotlightConeMat.opacity = theme.coneOpacity;
+    this.backdropHaloMat.color.setHex(theme.haloColor);
+    this.backdropHaloMat.opacity = theme.haloOpacity;
   }
 
   public applyMorphs(morphs: AvatarMorphScales) {
@@ -498,15 +485,8 @@ export class RiggedStudioScene {
     if (next.lighting !== prevLighting) this.applyLighting(next.lighting);
     if (next.sculptFinish !== prevFinish) this.applySculptFinish(next.sculptFinish);
     if (next.action !== prevAction) this.playAction(next.action);
-
-    this.garmentRig?.setVisible(next.studioView === 'dressed');
-    this.laserSweepGroup.visible = next.studioView === 'scan';
+    this.laserSweepGroup.visible = next.showLaserGuides;
     this.rebuildMeasurementGuides();
-  }
-
-  public syncOutfit(items: Partial<Record<GarmentCategory, GarmentItem | null>>) {
-    this.pendingOutfit = { ...items };
-    this.garmentRig?.syncOutfit(items);
   }
 
   public setCameraPreset(preset: Studio3DCameraId) {
@@ -520,9 +500,6 @@ export class RiggedStudioScene {
     return this.renderer.domElement.toDataURL('image/png', 0.95);
   }
 
-  /**
-   * Captures a smooth WebM video clip directly from the live WebGL canvas for PPT/bidding decks.
-   */
   public recordRunwayClip(durationMs = 5000): Promise<Blob> {
     return new Promise((resolve, reject) => {
       if (typeof MediaRecorder === 'undefined' || !this.renderer.domElement.captureStream) {
@@ -568,7 +545,7 @@ export class RiggedStudioScene {
 
   private emitProjectedCallouts() {
     if (!this.onCalloutsUpdate) return;
-    if (!this.options.showLaserGuides || this.options.studioView !== 'scan') {
+    if (!this.options.showLaserGuides) {
       this.onCalloutsUpdate([]);
       return;
     }
@@ -655,7 +632,6 @@ export class RiggedStudioScene {
     this.disposed = true;
     cancelAnimationFrame(this.rafId);
     this.resizeObserver.disconnect();
-    this.garmentRig?.dispose();
     this.controls.dispose();
     this.envRT.dispose();
     this.pmrem.dispose();
