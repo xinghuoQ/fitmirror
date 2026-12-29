@@ -3,9 +3,11 @@ import {
   ArrowLeftRight,
   BarChart3,
   BookmarkPlus,
+  Box,
   Camera,
   ChevronLeft,
   ChevronRight,
+  Cpu,
   Eraser,
   HelpCircle,
   Layers,
@@ -14,7 +16,6 @@ import {
   Minimize2,
   Moon,
   Pause,
-  PersonStanding,
   Play,
   Redo2,
   Shirt,
@@ -24,6 +25,15 @@ import {
   Sun,
   Undo2,
 } from 'lucide-react';
+import {
+  imageUrlToBase64,
+  loadSavedColabEndpoint,
+  mapCategoryToVtonSlot,
+  requestColab3DGS,
+  requestColabTryOn,
+  saveColabEndpoint,
+  type ColabHealthStatus,
+} from '@/core/colabComputeClient';
 import { analyzeOutfitHarmony } from '@/core/colorHarmony';
 import type { RankedOutfitCandidate } from '@/core/batchOutfitEngine';
 import {
@@ -72,13 +82,18 @@ import {
 } from '@/types/wardrobe';
 import { WardrobeSidebar } from '@/components/wardrobe/WardrobeSidebar';
 import { EditorialMirror } from '@/components/mirror/EditorialMirror';
-import { Runway3DView, type Runway3DHandle } from '@/components/mirror/Runway3DView';
+import {
+  Runway3DView,
+  type ExternalSplatAsset,
+  type Runway3DHandle,
+} from '@/components/mirror/Runway3DView';
 import { CompareMirror } from '@/components/mirror/CompareMirror';
 import { FlatLayBoard } from '@/components/mirror/FlatLayBoard';
 import { StylingPanel } from '@/components/inspector/StylingPanel';
 import { GarmentUploadModal } from '@/components/studio/GarmentUploadModal';
 import { BatchUploadModal } from '@/components/studio/BatchUploadModal';
 import { CustomModelModal } from '@/components/studio/CustomModelModal';
+import { ComputeModal } from '@/components/modals/ComputeModal';
 import { OutfitMatrixModal } from '@/components/modals/OutfitMatrixModal';
 import { PosterModal } from '@/components/modals/PosterModal';
 import { ExecutiveModal } from '@/components/modals/ExecutiveModal';
@@ -187,7 +202,17 @@ export default function App() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [batchUploadOpen, setBatchUploadOpen] = useState(false);
   const [customModelOpen, setCustomModelOpen] = useState(false);
+  const [computeOpen, setComputeOpen] = useState(false);
   const [matrixOpen, setMatrixOpen] = useState(false);
+
+  // Zero-Cost Open-Source Colab T4 Compute State (CatVTON + LGM 3DGS)
+  const [colabEndpoint, setColabEndpoint] = useState<string>(() =>
+    loadSavedColabEndpoint()
+  );
+  const [colabHealth, setColabHealth] = useState<ColabHealthStatus | null>(null);
+  const [aiTryOnResultUrl, setAiTryOnResultUrl] = useState<string | null>(null);
+  const [aiProcessingLabel, setAiProcessingLabel] = useState<string | null>(null);
+  const [externalSplat, setExternalSplat] = useState<ExternalSplatAsset | null>(null);
   const [uploadCategory, setUploadCategory] = useState<GarmentCategory>('top');
   const [posterPayload, setPosterPayload] = useState<PosterPayload | null>(null);
   const [executiveOpen, setExecutiveOpen] = useState(false);
@@ -314,8 +339,78 @@ export default function App() {
   );
 
   const commitOutfit = useCallback((next: OutfitState) => {
+    setAiTryOnResultUrl(null);
     setHistory((prev) => pushHistory(prev, next));
   }, []);
+
+  const handleRunColabTryOn = useCallback(async () => {
+    if (!colabEndpoint || !colabHealth?.ok) {
+      setComputeOpen(true);
+      showToast('请先连接免费 Colab T4 开源算力节点');
+      return;
+    }
+    const targetItem =
+      wornItems.outerwear ?? wornItems.top ?? wornItems.bottom ?? activeGarmentList[0];
+    if (!targetItem) {
+      showToast('请先从左侧选择至少一件想试穿的单品');
+      return;
+    }
+
+    setAiProcessingLabel(`BiRefNet 分割 + CatVTON 实穿生成「${targetItem.name}」...`);
+    try {
+      const [personB64, garmentB64] = await Promise.all([
+        imageUrlToBase64(currentModel.imageUrl),
+        imageUrlToBase64(targetItem.imageUrl),
+      ]);
+      const res = await requestColabTryOn(colabEndpoint, {
+        personImageBase64: personB64,
+        garmentImageBase64: garmentB64,
+        category: mapCategoryToVtonSlot(targetItem.category),
+      });
+      setAiTryOnResultUrl(res.resultImageDataUrl);
+      showToast(
+        `${res.engine} 真人实穿完成（${(res.elapsedMs / 1000).toFixed(1)}s）`
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Colab CatVTON 推理失败');
+    } finally {
+      setAiProcessingLabel(null);
+    }
+  }, [colabEndpoint, colabHealth, wornItems, activeGarmentList, currentModel, showToast]);
+
+  const handleRunColab3DGS = useCallback(async () => {
+    if (!colabEndpoint || !colabHealth?.ok) {
+      setComputeOpen(true);
+      showToast('请先连接免费 Colab T4 算力节点，或在「3DGS & 量体」直接拖入本地 .ply/.splat');
+      return;
+    }
+    const sourceUrl =
+      aiTryOnResultUrl ?? matchedPhotorealisticLook?.photorealisticUrl ?? currentModel.imageUrl;
+
+    setAiProcessingLabel('LGM 多视角扩散 → 3DGS 高斯点云重建中...');
+    try {
+      const imgB64 = await imageUrlToBase64(sourceUrl);
+      const res = await requestColab3DGS(colabEndpoint, imgB64);
+      setExternalSplat({
+        buffer: res.splatBuffer,
+        label: `Colab ${res.engine} 实穿重建`,
+        id: Date.now(),
+      });
+      setMirrorMode('fit3d');
+      showToast(`3DGS 重建完成（${(res.elapsedMs / 1000).toFixed(1)}s），已载入 3DGS 空间！`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Colab 3DGS 重建失败');
+    } finally {
+      setAiProcessingLabel(null);
+    }
+  }, [
+    colabEndpoint,
+    colabHealth,
+    aiTryOnResultUrl,
+    matchedPhotorealisticLook,
+    currentModel,
+    showToast,
+  ]);
 
   const handleToggleTheme = useCallback(() => {
     setStudioTheme((prev) => {
@@ -771,7 +866,7 @@ export default function App() {
 
   const modeTabs: { id: MirrorMode; label: string; icon: typeof Sparkles }[] = [
     { id: 'editorial', label: 'AI 360° 试衣镜', icon: Sparkles },
-    { id: 'fit3d', label: '3D 骨骼秀场', icon: PersonStanding },
+    { id: 'fit3d', label: '3DGS & 量体', icon: Box },
     { id: 'compare', label: 'AB 对比镜', icon: ArrowLeftRight },
     { id: 'flatlay', label: 'OOTD 展板', icon: LayoutGrid },
   ];
@@ -845,7 +940,7 @@ export default function App() {
                 FitMirror Atelier
               </h1>
               <span className="hidden rounded-full border border-[#D6B485]/35 bg-[#D6B485]/12 px-2 py-0.5 text-[9px] font-semibold tracking-[0.16em] text-[#D6B485] uppercase sm:inline-block">
-                Flagship V6
+                V7 · 3DGS
               </span>
             </div>
           </div>
@@ -906,6 +1001,21 @@ export default function App() {
                 <Eraser className="h-3.5 w-3.5" />
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setComputeOpen(true)}
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                colabHealth?.ok
+                  ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25'
+                  : 'border-[#D6B485]/40 bg-[#D6B485]/12 text-[#D6B485] hover:bg-[#D6B485] hover:text-[#121110]'
+              }`}
+            >
+              <Cpu className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">
+                {colabHealth?.ok ? 'T4 已连接' : 'Colab 算力'}
+              </span>
+            </button>
 
             <button
               type="button"
@@ -1045,6 +1155,12 @@ export default function App() {
               onChangeModel={setModelId}
               onChangeScene={setSceneId}
               onOpenCustomModelUpload={() => setCustomModelOpen(true)}
+              colabConnected={Boolean(colabHealth?.ok)}
+              aiTryOnResultUrl={aiTryOnResultUrl}
+              aiProcessingLabel={aiProcessingLabel}
+              onRunColabTryOn={handleRunColabTryOn}
+              onRunColab3DGS={handleRunColab3DGS}
+              onClearAiTryOn={() => setAiTryOnResultUrl(null)}
             />
           )}
 
@@ -1053,11 +1169,13 @@ export default function App() {
               ref={runwayRef}
               morphs={morphs}
               bodyProfile={bodyProfile}
-              wornItems={wornItems}
               lighting={avatar3D.lighting}
+              studioTheme={studioTheme}
+              externalSplat={externalSplat}
               onChangeLighting={(lighting) =>
                 setAvatar3D((prev) => ({ ...prev, lighting }))
               }
+              onOpenCompute={() => setComputeOpen(true)}
               onNotify={showToast}
             />
           )}
@@ -1355,6 +1473,26 @@ export default function App() {
         open={customModelOpen}
         onClose={() => setCustomModelOpen(false)}
         onConfirm={handleAddCustomModel}
+      />
+
+      <ComputeModal
+        open={computeOpen}
+        endpoint={colabEndpoint}
+        health={colabHealth}
+        onClose={() => setComputeOpen(false)}
+        onConnected={(url, status) => {
+          const saved = saveColabEndpoint(url);
+          setColabEndpoint(saved);
+          setColabHealth(status);
+          setComputeOpen(false);
+          showToast(`已成功连接 ${status.gpuName}（CatVTON + 3DGS 就绪）`);
+        }}
+        onDisconnect={() => {
+          saveColabEndpoint('');
+          setColabEndpoint('');
+          setColabHealth(null);
+          showToast('已断开 Colab T4 节点，切回本地演示模式');
+        }}
       />
 
       <OutfitMatrixModal

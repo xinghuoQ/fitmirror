@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Box,
+  Cpu,
   Eye,
   Film,
   Layers,
+  Loader2,
   Move,
   Pause,
   Play,
@@ -54,6 +57,12 @@ interface EditorialMirrorProps {
   onChangeModel: (id: ModelPreset['id']) => void;
   onChangeScene: (id: ScenePreset['id']) => void;
   onOpenCustomModelUpload: () => void;
+  colabConnected: boolean;
+  aiTryOnResultUrl: string | null;
+  aiProcessingLabel: string | null;
+  onRunColabTryOn: () => void;
+  onRunColab3DGS: () => void;
+  onClearAiTryOn: () => void;
 }
 
 export function EditorialMirror({
@@ -78,6 +87,12 @@ export function EditorialMirror({
   onChangeModel,
   onChangeScene,
   onOpenCustomModelUpload,
+  colabConnected,
+  aiTryOnResultUrl,
+  aiProcessingLabel,
+  onRunColabTryOn,
+  onRunColab3DGS,
+  onClearAiTryOn,
 }: EditorialMirrorProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const spinVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -106,11 +121,11 @@ export function EditorialMirror({
     origOffsetY: number;
   } | null>(null);
 
-  const spinUrl = matchedPhotorealisticLook?.motionVideos?.spin360 ?? null;
-  const actionUrl = matchedPhotorealisticLook?.motionVideos?.action ?? null;
+  const spinUrl = aiTryOnResultUrl ? null : matchedPhotorealisticLook?.motionVideos?.spin360 ?? null;
+  const actionUrl = aiTryOnResultUrl ? null : matchedPhotorealisticLook?.motionVideos?.action ?? null;
   const actionLabel =
     matchedPhotorealisticLook?.motionVideos?.actionLabel ?? 'T台走秀';
-  const photorealUrl = matchedPhotorealisticLook?.photorealisticUrl ?? null;
+  const photorealUrl = aiTryOnResultUrl ?? matchedPhotorealisticLook?.photorealisticUrl ?? null;
 
   // Find closest curated AI look when user is in Free-Mix Layer mode so they can snap back in 1 click
   const closestCuratedLook = useMemo(() => {
@@ -379,6 +394,7 @@ export function EditorialMirror({
             <button
               type="button"
               onClick={() => {
+                if (aiTryOnResultUrl) onClearAiTryOn();
                 setStageMode('layer');
                 setSpinPlaying(false);
               }}
@@ -390,6 +406,17 @@ export function EditorialMirror({
             >
               <Wand2 className="h-3.5 w-3.5" />
               自由叠穿层
+            </button>
+
+            <button
+              type="button"
+              disabled={Boolean(aiProcessingLabel)}
+              onClick={onRunColab3DGS}
+              title="将当前实穿图发送至 Colab T4 生成实时 3DGS 高斯模型"
+              className="flex items-center gap-1 rounded-full bg-[#C4654A]/18 px-3 py-1 text-xs font-semibold text-[#F08C6E] transition hover:bg-[#C4654A] hover:text-white disabled:opacity-45"
+            >
+              <Box className="h-3.5 w-3.5" />
+              转 3DGS
             </button>
           </div>
         ) : (
@@ -420,6 +447,16 @@ export function EditorialMirror({
               </button>
             </div>
 
+            <button
+              type="button"
+              disabled={Boolean(aiProcessingLabel)}
+              onClick={onRunColabTryOn}
+              className="flex items-center gap-1.5 rounded-full bg-[#C4654A] px-3 py-1.5 text-[11px] font-bold text-white shadow-md transition hover:bg-[#D87458] disabled:opacity-50"
+            >
+              <Cpu className="h-3.5 w-3.5" />
+              {colabConnected ? 'CatVTON 真人实穿' : '接 Colab T4 真试穿'}
+            </button>
+
             {closestCuratedLook && (
               <button
                 type="button"
@@ -427,7 +464,7 @@ export function EditorialMirror({
                 className="glass-pill-dark flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#D6B485] shadow-md transition hover:bg-[#D6B485] hover:text-[#121110]"
               >
                 <Sparkles className="h-3 w-3" />
-                切回 AI 360° 实拍
+                切回 360° 实拍
               </button>
             )}
           </div>
@@ -695,6 +732,18 @@ export function EditorialMirror({
               }}
             />
           </>
+        )}
+        {/* Colab T4 Neural Inference Progress Overlay */}
+        {aiProcessingLabel && (
+          <div className="absolute inset-0 z-50 flex flex-col items-center justify-center rounded-[28px] bg-[#121110]/82 text-[#F4EFE6] backdrop-blur-sm">
+            <Loader2 className="h-8 w-8 animate-spin text-[#D6B485]" />
+            <p className="mt-3 text-xs font-semibold tracking-wider text-[#D6B485]">
+              {aiProcessingLabel}
+            </p>
+            <p className="mt-1 text-[10px] text-[#A49B90]">
+              Colab T4 FP16 开源推理中，请稍候约 10–15 秒...
+            </p>
+          </div>
         )}
       </div>
 
