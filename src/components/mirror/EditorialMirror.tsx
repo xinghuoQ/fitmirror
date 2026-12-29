@@ -55,10 +55,12 @@ interface EditorialMirrorProps {
   onChangeScene: (id: ScenePreset['id']) => void;
   onOpenCustomModelUpload: () => void;
   colabConnected: boolean;
+  computeEngineLabel?: string;
   aiTryOnResultUrl: string | null;
   aiProcessingLabel: string | null;
   onRunColabTryOn: () => void;
   onRunColab3DGS: () => void;
+  onCancelCompute?: () => void;
   onClearAiTryOn: () => void;
 }
 
@@ -85,10 +87,12 @@ export function EditorialMirror({
   onChangeScene,
   onOpenCustomModelUpload,
   colabConnected,
+  computeEngineLabel,
   aiTryOnResultUrl,
   aiProcessingLabel,
   onRunColabTryOn,
   onRunColab3DGS,
+  onCancelCompute,
   onClearAiTryOn,
 }: EditorialMirrorProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -405,7 +409,7 @@ export function EditorialMirror({
               type="button"
               disabled={Boolean(aiProcessingLabel)}
               onClick={onRunColab3DGS}
-              title="将当前实穿图发送至 Colab T4 生成实时 3DGS 高斯模型"
+              title="将当前实穿图发送至已连接的推理节点生成 3DGS 高斯模型"
               className="flex items-center gap-1 rounded-full bg-[#C4654A]/18 px-3 py-1 text-xs font-semibold text-[#F08C6E] transition hover:bg-[#C4654A] hover:text-white disabled:opacity-45"
             >
               <Box className="h-3.5 w-3.5" />
@@ -447,7 +451,9 @@ export function EditorialMirror({
               className="flex items-center gap-1.5 rounded-full bg-[#C4654A] px-3 py-1.5 text-[11px] font-bold text-white shadow-md transition hover:bg-[#D87458] disabled:opacity-50"
             >
               <Cpu className="h-3.5 w-3.5" />
-              {colabConnected ? 'CatVTON 真人实穿' : '接 Colab T4 真试穿'}
+              {colabConnected
+                ? `${computeEngineLabel ?? 'CatVTON'} 真人实穿`
+                : '接算力节点真试穿'}
             </button>
 
             {(matchedPhotorealisticLook || closestCuratedLook) && (
@@ -733,7 +739,7 @@ export function EditorialMirror({
             />
           </>
         )}
-        {/* Colab T4 Neural Inference Progress Overlay */}
+        {/* Compute Provider Neural Inference Progress Overlay */}
         {aiProcessingLabel && (
           <div className="absolute inset-0 z-50 flex flex-col items-center justify-center rounded-[28px] bg-[#121110]/82 text-[#F4EFE6] backdrop-blur-sm">
             <Loader2 className="h-8 w-8 animate-spin text-[#D6B485]" />
@@ -741,8 +747,17 @@ export function EditorialMirror({
               {aiProcessingLabel}
             </p>
             <p className="mt-1 text-[10px] text-[#A49B90]">
-              Colab T4 FP16 开源推理中，请稍候约 10–15 秒...
+              远程算力节点正在执行推理，通常需要 10–15 秒...
             </p>
+            {onCancelCompute && (
+              <button
+                type="button"
+                onClick={onCancelCompute}
+                className="mt-3 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-[11px] font-medium text-white/85 transition hover:bg-white/20"
+              >
+                中止本次请求
+              </button>
+            )}
           </div>
         )}
       </div>

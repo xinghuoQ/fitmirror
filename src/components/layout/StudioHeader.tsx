@@ -201,7 +201,7 @@ export function StudioHeader({
         <button
           type="button"
           onClick={onOpenCompute}
-          title="零成本 Colab T4 算力接入"
+          title="算力节点与 Open-Core 扩展接入舱"
           className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-xs font-semibold transition xl:px-3 ${
             colabConnected
               ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25'
@@ -210,7 +210,7 @@ export function StudioHeader({
         >
           <Cpu className="h-3.5 w-3.5 shrink-0" />
           <span className="hidden xl:inline">
-            {colabConnected ? 'T4 已连接' : 'Colab 算力'}
+            {colabConnected ? '节点已连' : '算力扩展'}
           </span>
         </button>
 
@@ -258,7 +258,7 @@ export function StudioHeader({
         <button
           type="button"
           onClick={onOpenPoster}
-          title="导出高清 OOTD 提案海报"
+          title="导出高清 OOTD 海报"
           className="studio-btn-primary flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-semibold transition xl:px-3"
         >
           <Camera className="h-3.5 w-3.5 shrink-0" />

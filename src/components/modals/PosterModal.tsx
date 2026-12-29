@@ -9,7 +9,7 @@ interface PosterModalProps {
 }
 
 export function PosterModal({ open, payload, onClose }: PosterModalProps) {
-  const [title, setTitle] = useState('今日高定穿搭方案书');
+  const [title, setTitle] = useState('今日高定穿搭志');
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -66,7 +66,7 @@ export function PosterModal({ open, payload, onClose }: PosterModalProps) {
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[#C4654A]" />
             <h2 className="text-sm font-bold text-[#181614]">
-              OOTD 商业提案海报导出 (1080 × 1440 高清 PNG)
+              OOTD 高清清单海报导出 (1080 × 1440 PNG)
             </h2>
           </div>
           <button
@@ -98,7 +98,7 @@ export function PosterModal({ open, payload, onClose }: PosterModalProps) {
             <div className="space-y-4">
               <label className="block text-xs">
                 <span className="text-[11px] font-semibold text-[#5C564F]">
-                  海报标题（支持自定义汇报主题）
+                  海报标题（支持自定义主题）
                 </span>
                 <input
                   type="text"

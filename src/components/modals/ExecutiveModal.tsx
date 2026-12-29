@@ -1,6 +1,7 @@
 import {
   Activity,
   Award,
+  Blocks,
   Cpu,
   Layers,
   Play,
@@ -20,6 +21,7 @@ interface ExecutiveModalProps {
   avgSizeConfidence: number;
   onClose: () => void;
   onStartPitchTour: () => void;
+  onOpenCompute: () => void;
 }
 
 export function ExecutiveModal({
@@ -30,6 +32,7 @@ export function ExecutiveModal({
   avgSizeConfidence,
   onClose,
   onStartPitchTour,
+  onOpenCompute,
 }: ExecutiveModalProps) {
   if (!open) return null;
 
@@ -193,8 +196,8 @@ export function ExecutiveModal({
                     desc: '一键拉起 BiRefNet + CatVTON FP16 真试穿与 LGM / gsplat 3DGS 重建，彻底解决海量实拍衣服零 3D 建模成本。',
                   },
                   {
-                    title: 'AB 实拍分屏决策 + 1080p 提案海报',
-                    desc: '同一模特与影棚内滑帘对比两套实拍造型，支持一键导出高清穿搭方案书 PNG。',
+                    title: 'AB 实拍分屏决策 + 1080p OOTD 海报',
+                    desc: '同一模特与影棚内滑帘对比两套实拍造型，支持一键导出 1080×1440 高清穿搭清单长图 PNG。',
                   },
                 ].map((pillar) => (
                   <div
@@ -211,42 +214,55 @@ export function ExecutiveModal({
             </div>
           </div>
 
-          {/* 3-Phase Commercial Roadmap for Bidding Presentation */}
+          {/* Open-Core 3-Layer Architecture & Extension Boundary Showcase */}
           <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-            <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#D6B485] uppercase">
-              <Award className="h-4 w-4" />
-              三阶段演进路线（架构细节见 docs/ARCHITECTURE.md）
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#D6B485] uppercase">
+                <Award className="h-4 w-4" />
+                Open-Core 三层开放架构与扩展边界（规范见 docs/OPEN_CORE_EXTENSIONS.md）
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenCompute();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D6B485]/40 bg-[#D6B485]/12 px-3 py-1 text-[11px] font-semibold text-[#D6B485] transition hover:bg-[#D6B485] hover:text-[#121110]"
+              >
+                <Blocks className="h-3.5 w-3.5" />
+                打开算力与扩展接入舱
+              </button>
+            </div>
             <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
               {[
                 {
-                  phase: 'Phase 1 · 当前可运行原型 (已达成)',
-                  status: 'LIVE',
+                  phase: 'Layer 1 · 公开核心展示层 (Open Core)',
+                  status: '已开源',
                   items: [
-                    '四重旗舰视图（AI 360° 试衣镜 / WebGL 3DGS & 激光量体 / AB 对比 / 平铺）',
-                    '6/6 全系列 360° 环视与走秀视频 + 58k 4 视角 3DGS 实时样例',
-                    '零成本开源 Colab T4 后端（BiRefNet + CatVTON + LGM / gsplat）',
-                    '海量衣橱批量去背 + 今日试衣架 + 专属模特上传 + 4K 大屏投影',
+                    '四重旗舰视图（360° 试衣镜 / WebGL 3DGS & 量体 / AB 对比 / OOTD 展板）',
+                    '浏览器端 EWA 3DGS 渲染器（.ply/.splat 双向编解码与 5s 录屏）',
+                    '本地 IndexedDB 衣橱、CIE-Lab 批量去背、色彩诊断与尺码引擎',
+                    '零成本 Colab T4 开源推理参考实现（BiRefNet + CatVTON + LGM / gsplat）',
                   ],
                 },
                 {
-                  phase: 'Phase 2 · 品牌 SaaS 与 AI 扩散融合',
-                  status: '8–12 周',
+                  phase: 'Layer 2 · 标准扩展契约层 (Contracts)',
+                  status: 'v1 就绪',
                   items: [
-                    '对接品牌 ERP / 商品中台 SKU 实时同步',
-                    '可选云端 Diffusion 真实布料光影重绘 API',
-                    '微信小程序 / 品牌官网无侵入 SDK 嵌入',
-                    '埋点漏斗分析（试穿 → 收藏 → 加购 → 成交）',
+                    'Compute Protocol v1：统一 /v1/capabilities 探测与试穿 / 3DGS / 分割接口',
+                    'Catalog Manifest v1：安全校验的零标价 JSON 目录清单接入协议',
+                    '不可变 ExtensionRegistry：解耦核心前端与外部算力/目录适配器',
+                    'TelemetrySink 事件契约：只读交互事件钩子，默认本地零外传',
                   ],
                 },
                 {
-                  phase: 'Phase 3 · 线下门店智慧试衣镜 IoT',
-                  status: '16–24 周',
+                  phase: 'Layer 3 · 独立私有扩展层 (Private Add-ons)',
+                  status: '按需对接',
                   items: [
-                    '4K 竖屏门店大屏 + RFID 拿衣自动识别上身',
-                    'AI 导购语音交互 + 跨店调货 / 扫码购闭环',
-                    '企业私有化部署与会员数字资产沉淀',
-                    '全渠道个性化搭配推荐与季前爆款测款',
+                    '私有微调试穿模型权重、多视角一致性管线与高并发 GPU 集群',
+                    '品牌 ERP / 商品中台 SKU 同步桥接与多端嵌入式集成封装',
+                    '线下大屏外设 / RFID 传感联动与企业私有化鉴权部署',
+                    '核心代码采用 PolyForm Noncommercial 1.0.0，商用扩展独立建仓接入',
                   ],
                 },
               ].map((stage, idx) => (
@@ -255,7 +271,9 @@ export function ExecutiveModal({
                   className={`rounded-2xl border p-4 ${
                     idx === 0
                       ? 'border-[#C4654A]/60 bg-[#C4654A]/10'
-                      : 'border-white/10 bg-black/25'
+                      : idx === 1
+                        ? 'border-[#D6B485]/45 bg-[#D6B485]/8'
+                        : 'border-white/10 bg-black/25'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -264,7 +282,9 @@ export function ExecutiveModal({
                       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         idx === 0
                           ? 'bg-[#C4654A] text-white'
-                          : 'bg-white/10 text-[#D6B485]'
+                          : idx === 1
+                            ? 'bg-[#D6B485] text-[#121110]'
+                            : 'bg-white/10 text-[#D6B485]'
                       }`}
                     >
                       {stage.status}

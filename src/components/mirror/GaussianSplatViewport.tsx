@@ -375,7 +375,7 @@ export const GaussianSplatViewport = forwardRef<
                 className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#C4654A]/20 py-2 text-[11px] font-semibold text-[#F08C6E] hover:bg-[#C4654A] hover:text-white"
               >
                 <Sparkles className="h-3 w-3" />
-                接入 Colab T4 实时训练 3DGS
+                算力与 Open-Core 3DGS 扩展
               </button>
             </div>
           )}

@@ -440,6 +440,7 @@ export default function App() {
                 onChangeScene={ws.setSceneId}
                 onOpenCustomModelUpload={() => setCustomModelOpen(true)}
                 colabConnected={colab.connected}
+                computeEngineLabel={colab.health?.engines.vton}
                 aiTryOnResultUrl={colab.aiTryOnResultUrl}
                 aiProcessingLabel={colab.processingLabel}
                 onRunColabTryOn={() =>
@@ -458,6 +459,7 @@ export default function App() {
                       ws.currentModel.imageUrl
                   )
                 }
+                onCancelCompute={colab.cancelActiveTask}
                 onClearAiTryOn={colab.clearAiTryOn}
               />
             )}
@@ -735,18 +737,19 @@ export default function App() {
         {computeOpen && (
           <ComputeModal
             open={computeOpen}
+            providerId={colab.providerId}
             endpoint={colab.endpoint}
+            authToken={colab.authToken}
             health={colab.health}
+            providers={colab.providers}
+            slots={colab.slots}
             onClose={() => setComputeOpen(false)}
-            onConnected={(url, status) => {
-              colab.connect({
-                providerId: status.providerId,
-                endpoint: url,
-                health: status,
-              });
+            onConnected={(payload) => {
+              colab.connect(payload);
               setComputeOpen(false);
             }}
             onDisconnect={colab.disconnect}
+            onImportCatalog={ws.importCatalogItems}
           />
         )}
 
@@ -783,6 +786,7 @@ export default function App() {
             avgSizeConfidence={ws.avgSizeConfidence}
             onClose={() => setExecutiveOpen(false)}
             onStartPitchTour={() => setPitchActive(true)}
+            onOpenCompute={() => setComputeOpen(true)}
           />
         )}
 
