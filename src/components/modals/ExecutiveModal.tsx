@@ -218,8 +218,11 @@ export function ExecutiveModal({
           <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#D6B485] uppercase">
-                <Award className="h-4 w-4" />
-                Open-Core 三层开放架构与扩展边界（规范见 docs/OPEN_CORE_EXTENSIONS.md）
+                <Award className="h-4 w-4 shrink-0" />
+                <span>
+                  Open-Core 三层开放架构与扩展边界（规范见{' '}
+                  <code className="font-mono normal-case">docs/OPEN_CORE_EXTENSIONS.md</code>）
+                </span>
               </h3>
               <button
                 type="button"
@@ -276,10 +279,10 @@ export function ExecutiveModal({
                         : 'border-white/10 bg-black/25'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2">
                     <span className="text-xs font-bold text-[#F7F4EF]">{stage.phase}</span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         idx === 0
                           ? 'bg-[#C4654A] text-white'
                           : idx === 1
