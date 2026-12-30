@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ast
 import base64
 import io
+import json
 import struct
 import sys
 from pathlib import Path
@@ -190,3 +192,41 @@ def test_reconstruct_3dgs_returns_binary_stream_with_exposed_headers(
     assert resp.headers["x-engine"] == "LGM-3DGS"
     assert resp.headers["x-protocol-version"] == "fitmirror.compute.v1"
     assert resp.content == fake_splat
+
+
+@pytest.mark.parametrize(
+    "notebook_name",
+    [
+        "FitMirror_Colab_T4_Backend.ipynb",
+        "FitMirror_Video_to_3DGS_T4.ipynb",
+    ],
+)
+def test_colab_notebooks_are_valid_json_python_and_free_of_dead_urls(
+    notebook_name: str,
+) -> None:
+    nb_path = COLAB_DIR / notebook_name
+    nb = json.loads(nb_path.read_text(encoding="utf-8"))
+    assert nb["nbformat"] == 4
+    code_cells = [c for c in nb["cells"] if c.get("cell_type") == "code"]
+    assert len(code_cells) >= 3
+
+    full_text = nb_path.read_text(encoding="utf-8")
+    assert "github.com/zhengchong/CatVTON" not in full_text
+    assert "github.com/Zheng-Chong/CatVTON" not in full_text
+    assert "github.com/ashawkey/LGM" not in full_text
+
+    for cell_idx, cell in enumerate(code_cells):
+        lines = cell.get("source", [])
+        # Replace IPython shell magics (`!cmd`) with indented `pass` before AST check
+        cleaned = [
+            f"{line[: len(line) - len(line.lstrip())]}pass\n"
+            if line.lstrip().startswith("!")
+            else line
+            for line in lines
+        ]
+        src = "".join(cleaned)
+        try:
+            ast.parse(src)
+        except SyntaxError as exc:
+            pytest.fail(f"{notebook_name} cell {cell_idx} syntax error: {exc}")
+
